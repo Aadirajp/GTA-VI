@@ -2,7 +2,7 @@
 
 A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI, built with **Three.js (v0.164.1)** via ES module CDN importmap, **EffectComposer + UnrealBloomPass**, procedural canvas textures, and Web Audio API sound effects. Zero build step, zero npm dependencies — pure static files ready for Vercel.
 
-**[Play Live Demo →](https://gta-vi-leonida-nine.vercel.app)**
+**[Play Live Demo →](https://leonida-3d.vercel.app)**
 
 ![Three.js](https://img.shields.io/badge/Three.js-0.164.1-black?style=flat-square&logo=three.js)
 ![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg?style=flat-square)
