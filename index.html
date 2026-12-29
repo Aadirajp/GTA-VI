@@ -47,19 +47,24 @@
         </div>
       </div>
       <div id="mini-hint">
-        <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>V</kbd> Cam</span>
-        <span><kbd>RMB</kbd> ADS</span>
-        <span><kbd>1-3</kbd> Guns</span>
-        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>WASD</kbd> Drive/Fly</span>
+        <span><kbd>SPACE</kbd> Ascend</span>
+        <span><kbd>C</kbd> Descend</span>
+        <span><kbd>SHIFT</kbd> Boost</span>
+        <span><kbd>G</kbd> Hover</span>
         <span><kbd>F/E</kbd> Car</span>
       </div>
     </div>
 
-    <!-- Bottom Right: Vehicle Speedometer -->
+    <!-- Bottom Right: Vehicle Speedometer + Altitude & Boost -->
     <div id="vehicle-hud" class="hidden">
-      <div id="veh-name">MUSCLE GT</div>
+      <div id="veh-top-row">
+        <span id="veh-mode">DRIVE</span>
+        <span id="veh-name">DELUXO GT</span>
+      </div>
       <div id="veh-speed"><span id="speed-num">0</span> <small>MPH</small></div>
+      <div id="veh-alt">ALT <span id="alt-num">0</span> FT &bull; RINGS <span id="ring-num">0/12</span></div>
+      <div id="boost-bar"><div id="boost-fill"></div></div>
     </div>
 
     <div id="action-prompt" class="hidden">Press <kbd>F</kbd> to enter vehicle</div>
@@ -70,16 +75,16 @@
   <div id="start-overlay">
     <div class="start-scrim"></div>
     <div class="start-panel">
-      <div class="start-kicker">THREE.JS &bull; BLOOM &bull; NIGHT &amp; DUSK</div>
+      <div class="start-kicker">FLYING CARS &bull; OPEN WORLD &bull; BLOOM</div>
       <h1 class="start-logo">LEONIDA</h1>
-      <p class="start-sub">Downtown Highway &bull; Hills &bull; Coastline</p>
+      <p class="start-sub">Skyline &bull; Highway &bull; Hills &bull; Coastline</p>
       <button id="play-btn" type="button">PLAY</button>
       <div class="start-keys">
-        <span><kbd>WASD</kbd> Move / Drive</span>
-        <span><kbd>SHIFT</kbd> Sprint</span>
-        <span><kbd>SPACE</kbd> Jump / Drift</span>
+        <span><kbd>WASD</kbd> Move / Fly</span>
+        <span><kbd>SPACE / C</kbd> Ascend / Descend</span>
+        <span><kbd>SHIFT</kbd> Afterburner Boost</span>
+        <span><kbd>G</kbd> Toggle Hover Mode</span>
         <span><kbd>LMB</kbd> Fire</span>
-        <span><kbd>RMB</kbd> Aim</span>
         <span><kbd>V</kbd> 1st / 3rd Person</span>
         <span><kbd>F / E</kbd> Enter / Exit Car</span>
       </div>

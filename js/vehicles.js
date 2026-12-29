@@ -2,57 +2,65 @@ import * as THREE from 'three';
 import { getTerrainHeight, resolveCircleAABB, roadLanes } from './world.js';
 
 const SPECS = {
-  muscle: {
-    name: 'MUSCLE GT',
+  deluxo: {
+    name: 'DELUXO GT',
     color: 0xcc1f32,
-    stripe: 0xd9dde6,
-    w: 2.35,
+    stripe: 0xe6eaf2,
+    thrusterColor: 0x24e6ff,
+    w: 2.38,
     l: 5.0,
-    h: 0.78,
+    h: 0.76,
     cabH: 0.56,
     cabL: 2.15,
-    maxSpeed: 40,
-    accel: 26,
-    turn: 2.3,
+    maxSpeed: 46,
+    flySpeed: 72,
+    accel: 30,
+    turn: 2.4,
   },
-  sports: {
-    name: 'SPORTS COUPE',
-    color: 0x24d8ff,
+  spinner: {
+    name: 'NOVA SPINNER',
+    color: 0x1fc8e8,
     stripe: 0xffffff,
-    w: 2.28,
-    l: 4.75,
-    h: 0.68,
-    cabH: 0.52,
+    thrusterColor: 0xff2ea6,
+    w: 2.3,
+    l: 4.8,
+    h: 0.66,
+    cabH: 0.5,
     cabL: 1.95,
-    maxSpeed: 44,
-    accel: 28,
-    turn: 2.55,
+    maxSpeed: 50,
+    flySpeed: 80,
+    accel: 34,
+    turn: 2.65,
   },
   suv: {
-    name: 'ARMORED SUV',
+    name: 'OBSIDIAN HOVER',
     color: 0x111319,
     stripe: null,
-    w: 2.65,
-    l: 5.6,
+    thrusterColor: 0xffae34,
+    w: 2.7,
+    l: 5.65,
     h: 1.05,
-    cabH: 0.86,
+    cabH: 0.84,
     cabL: 3.35,
-    maxSpeed: 33,
-    accel: 20,
-    turn: 1.9,
+    maxSpeed: 38,
+    accel: 24,
+    flySpeed: 64,
+    turn: 2.0,
   },
   police: {
-    name: 'LPD CRUISER',
+    name: 'LPD INTERCEPTOR',
     color: 0x151822,
     stripe: null,
+    thrusterColor: 0x2f9dff,
     w: 2.35,
     l: 5.0,
     h: 0.8,
     cabH: 0.62,
     cabL: 2.35,
-    maxSpeed: 39,
-    accel: 25,
-    turn: 2.4,
+    maxSpeed: 45,
+    flySpeed: 74,
+    accel: 29,
+    turn: 2.5,
     isPolice: true,
   },
 };
@@ -64,8 +72,8 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: spec.color,
-    roughness: 0.22,
-    metalness: 0.45,
+    roughness: 0.2,
+    metalness: 0.48,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
   });
@@ -82,7 +90,7 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
   if (spec.stripe) {
     const st = new THREE.Mesh(
       new THREE.BoxGeometry(0.46, spec.h + 0.02, spec.l + 0.02),
-      new THREE.MeshStandardMaterial({ color: spec.stripe, roughness: 0.28, metalness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: spec.stripe, roughness: 0.25, metalness: 0.55 })
     );
     st.position.y = 0.52 + spec.h * 0.5;
     bodyTilt.add(st);
@@ -107,10 +115,10 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
   glass.position.set(0, 0.52 + spec.h + spec.cabH * 0.52, -0.15);
   bodyTilt.add(glass);
 
-  // Glowing headlights (triggers bloom)
+  // Glowing headlights (bloom!)
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6 });
   for (const sx of [-1, 1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.12), headMat);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.12), headMat);
     hl.position.set(sx * spec.w * 0.33, 0.52 + spec.h * 0.55, spec.l * 0.5 + 0.02);
     bodyTilt.add(hl);
   }
@@ -119,20 +127,34 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
   const brakeLights = [];
   for (const sx of [-1, 1]) {
     const bl = new THREE.Mesh(
-      new THREE.BoxGeometry(0.58, 0.2, 0.12),
-      new THREE.MeshBasicMaterial({ color: 0xaa1124 })
+      new THREE.BoxGeometry(0.62, 0.2, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0xcc1128 })
     );
     bl.position.set(sx * spec.w * 0.32, 0.52 + spec.h * 0.58, -spec.l * 0.5 - 0.02);
     bodyTilt.add(bl);
     brakeLights.push(bl);
   }
 
-  // Optional real headlight SpotLight cone
+  // Rear afterburner jet flames (bloom when flying/boosting!)
+  const exhausts = [];
+  for (const sx of [-0.62, 0.62]) {
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 1.45, 8),
+      new THREE.MeshBasicMaterial({ color: spec.thrusterColor, transparent: true, opacity: 0.9 })
+    );
+    flame.rotation.x = -Math.PI * 0.5;
+    flame.position.set(sx, 0.52 + spec.h * 0.48, -spec.l * 0.5 - 0.72);
+    flame.visible = false;
+    bodyTilt.add(flame);
+    exhausts.push(flame);
+  }
+
+  // Real headlight SpotLight cone
   let spot = null;
   if (attachSpotLight) {
-    spot = new THREE.SpotLight(0xfff0cc, 55, 65, 0.5, 0.55, 1.4);
+    spot = new THREE.SpotLight(0xfff0cc, 65, 72, 0.52, 0.55, 1.35);
     spot.position.set(0, 1.25, spec.l * 0.45);
-    spot.target.position.set(0, 0.2, spec.l * 0.5 + 22);
+    spot.target.position.set(0, 0.2, spec.l * 0.5 + 24);
     bodyTilt.add(spot, spot.target);
   }
 
@@ -149,19 +171,23 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
     blueBar.position.set(0.4, barY, -0.08);
     bodyTilt.add(redBar, blueBar);
 
-    redLight = new THREE.PointLight(0xff2244, 0, 18);
+    redLight = new THREE.PointLight(0xff2244, 0, 20);
     redLight.position.set(-0.5, barY + 0.5, 0);
-    blueLight = new THREE.PointLight(0x2299ff, 0, 18);
+    blueLight = new THREE.PointLight(0x2299ff, 0, 20);
     blueLight.position.set(0.5, barY + 0.5, 0);
     bodyTilt.add(redLight, blueLight);
   }
 
-  // Wheels
+  // Wheels + fold-down glowing hover thrusters
   const wheels = [];
+  const thrusters = [];
   const wGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 12);
   wGeo.rotateZ(Math.PI / 2);
   const rGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8);
   rGeo.rotateZ(Math.PI / 2);
+  const glowGeo = new THREE.CylinderGeometry(0.32, 0.42, 0.16, 10);
+  const glowMat = new THREE.MeshBasicMaterial({ color: spec.thrusterColor });
+
   const wPos = [
     [-spec.w * 0.5, 0.44, spec.l * 0.31],
     [spec.w * 0.5, 0.44, spec.l * 0.31],
@@ -172,11 +198,18 @@ function buildVehicleMesh(spec, attachSpotLight = false) {
     const pivot = new THREE.Group();
     pivot.position.set(wx, wy, wz);
     pivot.add(new THREE.Mesh(wGeo, tireMat), new THREE.Mesh(rGeo, rimMat));
-    group.add(pivot);
+
+    const pad = new THREE.Mesh(glowGeo, glowMat);
+    pad.position.y = -0.18;
+    pad.visible = false;
+    pivot.add(pad);
+    thrusters.push(pad);
+
+    bodyTilt.add(pivot);
     wheels.push(pivot);
   }
 
-  return { group, bodyTilt, wheels, brakeLights, redBar, blueBar, redLight, blueLight, spot };
+  return { group, bodyTilt, wheels, thrusters, exhausts, brakeLights, redBar, blueBar, redLight, blueLight, spot };
 }
 
 export class VehicleManager {
@@ -186,10 +219,10 @@ export class VehicleManager {
     this.spawnInitial();
   }
 
-  spawnCar(type, x, z, yaw, isAI = true, isChasing = false, hasSpot = false) {
-    const spec = SPECS[type] || SPECS.muscle;
-    const m = buildVehicleMesh(spec, hasSpot);
-    m.group.position.set(x, Math.max(0.08, getTerrainHeight(x, z)), z);
+  spawnCar(type, x, y, z, yaw, options = {}) {
+    const spec = SPECS[type] || SPECS.deluxo;
+    const m = buildVehicleMesh(spec, Boolean(options.hasSpot));
+    m.group.position.set(x, y, z);
     m.group.rotation.y = yaw;
     this.scene.add(m.group);
 
@@ -200,6 +233,8 @@ export class VehicleManager {
       group: m.group,
       bodyTilt: m.bodyTilt,
       wheels: m.wheels,
+      thrusters: m.thrusters,
+      exhausts: m.exhausts,
       brakeLights: m.brakeLights,
       redBar: m.redBar,
       blueBar: m.blueBar,
@@ -208,38 +243,55 @@ export class VehicleManager {
       speed: 0,
       yaw,
       vx: 0,
+      vy: 0,
       vz: 0,
-      radius: 2.0,
+      radius: 2.1,
+      flying: Boolean(options.flying),
+      boost: 100,
+      boosting: false,
       isPolice: Boolean(spec.isPolice),
-      isAI,
-      isChasing,
+      isAI: Boolean(options.isAI),
+      isSkyTraffic: Boolean(options.isSkyTraffic),
+      isChasing: Boolean(options.isChasing),
+      cruiseAlt: options.cruiseAlt || y,
       sirenPhase: Math.random() * 10,
-      laneDir: Math.cos(yaw) >= 0 ? 1 : -1,
     };
     this.vehicles.push(v);
     return v;
   }
 
   spawnInitial() {
-    // Player starter Red Muscle Car with silver stripe & real headlight cone
-    this.spawnCar('muscle', 8.8, 12, Math.PI, false, false, true);
-    // Nearby showcase cars along highway shoulder/lanes
-    this.spawnCar('sports', 3.2, -32, Math.PI, false, false, false);
-    this.spawnCar('suv', -8.8, 36, 0, false, false, false);
+    // Player starter flying Deluxo GT right on the wet highway
+    this.spawnCar('deluxo', 8.8, 0.1, 14, Math.PI, { hasSpot: true });
+    // Nearby parked showcase vehicles
+    this.spawnCar('spinner', 3.2, 0.1, -28, Math.PI, {});
+    this.spawnCar('suv', -8.8, 0.1, 34, 0, {});
 
-    // Active highway traffic cruising exact lane waypoints
-    const pool = ['muscle', 'sports', 'suv'];
+    // Highway ground traffic
+    const pool = ['deluxo', 'spinner', 'suv'];
     for (let i = 0; i < roadLanes.length; i++) {
       const lane = roadLanes[i];
-      for (let j = 0; j < 2; j++) {
-        const z = -95 + j * 110 + (i % 2) * 35;
-        const yaw = lane.dirZ > 0 ? 0 : Math.PI;
-        this.spawnCar(pool[(i + j) % pool.length], lane.x, z, yaw, true, false, false);
-      }
+      const yaw = lane.dirZ > 0 ? 0 : Math.PI;
+      this.spawnCar(pool[i % pool.length], lane.x, 0.1, -85 + (i % 2) * 105, yaw, { isAI: true });
+    }
+
+    // Sci-Fi Sky Traffic cruising at multiple altitudes between the skyscrapers!
+    const alts = [22, 34, 48, 62];
+    for (let i = 0; i < 12; i++) {
+      const alt = alts[i % alts.length];
+      const laneX = (i % 2 === 0 ? 1 : -1) * (8 + (i % 3) * 11);
+      const dir = i % 2 === 0 ? -1 : 1;
+      const z = -150 + ((i * 37) % 300);
+      this.spawnCar(pool[i % pool.length], laneX, alt, z, dir > 0 ? 0 : Math.PI, {
+        flying: true,
+        isAI: true,
+        isSkyTraffic: true,
+        cruiseAlt: alt,
+      });
     }
   }
 
-  findNearest(pos, maxDist = 5.6) {
+  findNearest(pos, maxDist = 6.5) {
     let best = null;
     let bestD = maxDist;
     for (const v of this.vehicles) {
@@ -256,10 +308,14 @@ export class VehicleManager {
     const desired = wanted >= 3 ? 3 : wanted >= 1 ? 2 : 0;
     const active = this.vehicles.filter((v) => v.isPolice && v.isChasing);
     if (active.length < desired) {
-      const zOff = Math.random() < 0.5 ? -85 : 85;
-      const sx = Math.random() < 0.5 ? 3.2 : -3.2;
-      const sz = Math.max(-135, Math.min(135, playerPos.z + zOff));
-      this.spawnCar('police', sx, sz, zOff > 0 ? Math.PI : 0, true, true, false);
+      const sx = playerPos.x + (Math.random() - 0.5) * 90;
+      const sz = playerPos.z + (Math.random() < 0.5 ? -80 : 80);
+      const sy = Math.max(playerPos.y + 8, 22);
+      this.spawnCar('police', sx, sy, sz, 0, {
+        flying: true,
+        isAI: true,
+        isChasing: true,
+      });
     } else if (wanted === 0) {
       for (const v of this.vehicles) {
         if (v.isChasing) v.isChasing = false;
@@ -271,26 +327,55 @@ export class VehicleManager {
     for (const v of this.vehicles) {
       let throttle = 0;
       let steer = 0;
+      let climb = 0;
+      let wantBoost = false;
       let handbrake = false;
 
       if (v === player.vehicle) {
         throttle = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
         steer = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-        handbrake = keys.has('Space');
+        wantBoost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+
+        if (v.flying) {
+          climb = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') || keys.has('ControlLeft') ? 1 : 0);
+        } else {
+          handbrake = keys.has('Space');
+          // Holding Space while stationary or pressing G takes off smoothly
+          if (keys.has('Space') && v.speed < 2) {
+            v.flying = true;
+            climb = 1;
+          }
+        }
       } else if (v.isChasing) {
         const dx = player.pos.x - v.group.position.x;
+        const dy = player.pos.y + 2 - v.group.position.y;
         const dz = player.pos.z - v.group.position.z;
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - v.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        steer = Math.max(-1, Math.min(1, diff * 2.4));
-        throttle = Math.hypot(dx, dz) > 10 ? 0.88 : -0.1;
+        steer = Math.max(-1, Math.min(1, diff * 2.5));
+        throttle = Math.hypot(dx, dz) > 12 ? 0.92 : -0.1;
+        v.flying = player.pos.y > 3 || v.group.position.y > 2;
+        climb = Math.max(-1, Math.min(1, dy * 0.2));
+      } else if (v.isSkyTraffic) {
+        throttle = 0.72;
+        climb = (v.cruiseAlt - v.group.position.y) * 0.25;
+        if (v.group.position.z > 175) v.group.position.z = -175;
+        if (v.group.position.z < -175) v.group.position.z = 175;
       } else if (v.isAI) {
-        throttle = v.speed < 18 ? 0.68 : 0;
-        if (v.group.position.z > 145) v.group.position.z = -145;
-        if (v.group.position.z < -145) v.group.position.z = 145;
+        throttle = v.speed < 18 ? 0.65 : 0;
+        if (v.group.position.z > 150) v.group.position.z = -150;
+        if (v.group.position.z < -150) v.group.position.z = 150;
       }
+
+      // Boost energy management
+      v.boosting = v === player.vehicle && wantBoost && v.boost > 4 && throttle > 0;
+      if (v.boosting) v.boost = Math.max(0, v.boost - dt * 28);
+      else v.boost = Math.min(100, v.boost + dt * 16);
+
+      const maxSpd = (v.flying ? v.spec.flySpeed : v.spec.maxSpeed) * (v.boosting ? 1.48 : 1.0);
+      const accel = v.spec.accel * (v.boosting ? 2.1 : v.flying ? 1.35 : 1.0);
 
       const fx = Math.sin(v.yaw);
       const fz = Math.cos(v.yaw);
@@ -300,81 +385,136 @@ export class VehicleManager {
       let fVel = v.vx * fx + v.vz * fz;
       let lVel = v.vx * rx + v.vz * rz;
 
-      if (throttle > 0) fVel += throttle * v.spec.accel * dt;
-      else if (throttle < 0) fVel += throttle * v.spec.accel * (fVel > 1 ? 1.35 : 0.6) * dt;
-      else fVel *= Math.exp(-1.9 * dt);
+      if (throttle > 0) fVel += throttle * accel * dt;
+      else if (throttle < 0) fVel += throttle * accel * (fVel > 1 ? 1.35 : 0.6) * dt;
+      else fVel *= Math.exp(-(v.flying ? 1.1 : 1.9) * dt);
 
       if (handbrake) fVel *= Math.exp(-3.2 * dt);
-      fVel = Math.max(-v.spec.maxSpeed * 0.35, Math.min(v.spec.maxSpeed, fVel));
+      fVel = Math.max(-maxSpd * 0.35, Math.min(maxSpd, fVel));
 
-      const steerFactor = Math.min(1, Math.abs(fVel) / 6.5) * (fVel >= -0.2 ? 1 : -1);
+      const steerFactor = v.flying
+        ? Math.max(0.45, Math.min(1, Math.abs(fVel) / 10))
+        : Math.min(1, Math.abs(fVel) / 6.5) * (fVel >= -0.2 ? 1 : -1);
       v.yaw += steer * v.spec.turn * (handbrake ? 1.42 : 1) * steerFactor * dt;
 
-      lVel *= Math.exp(-(handbrake ? 1.7 : 7.8) * dt);
+      lVel *= Math.exp(-(v.flying ? 3.8 : handbrake ? 1.7 : 7.8) * dt);
 
       const nfx = Math.sin(v.yaw);
       const nfz = Math.cos(v.yaw);
       v.vx = nfx * fVel + nfz * lVel;
       v.vz = nfz * fVel - nfx * lVel;
-      v.speed = Math.hypot(v.vx, v.vz);
+
+      if (v.flying) {
+        const targetVy = climb * (v.boosting ? 26 : 19);
+        v.vy += (targetVy - v.vy) * (1 - Math.exp(-5.5 * dt));
+      } else {
+        v.vy = 0;
+      }
+
+      v.speed = Math.hypot(v.vx, v.vy, v.vz);
 
       v.group.position.x += v.vx * dt;
       v.group.position.z += v.vz * dt;
-      v.group.position.y = Math.max(0.08, getTerrainHeight(v.group.position.x, v.group.position.z));
+      v.group.position.y += v.vy * dt;
+
+      const groundY = Math.max(0.08, getTerrainHeight(v.group.position.x, v.group.position.z));
+      if (v.flying) {
+        // Gentle hover bob + floor clamp (landing when descending onto ground)
+        if (v.group.position.y < groundY + 0.6 && climb < 0) {
+          v.flying = false;
+          v.group.position.y = groundY;
+          v.vy = 0;
+        } else {
+          v.group.position.y = Math.max(groundY + 1.2, Math.min(135, v.group.position.y));
+        }
+      } else {
+        v.group.position.y = groundY;
+      }
+
+      // Allow flying OVER skyscrapers when high enough!
+      if (v.group.position.y < 36) {
+        if (resolveCircleAABB(v.group.position, v.radius)) {
+          v.vx *= -0.35;
+          v.vz *= -0.35;
+        }
+      } else {
+        // Keep within outer sky bounds
+        v.group.position.x = Math.max(-210, Math.min(230, v.group.position.x));
+        v.group.position.z = Math.max(-215, Math.min(215, v.group.position.z));
+      }
+
       v.group.rotation.y = v.yaw;
 
-      // Subtle suspension tilt on turns & acceleration
-      v.bodyTilt.rotation.z += (-steer * 0.065 * steerFactor - v.bodyTilt.rotation.z) * (1 - Math.exp(-10 * dt));
-      v.bodyTilt.rotation.x += (-throttle * 0.025 - v.bodyTilt.rotation.x) * (1 - Math.exp(-8 * dt));
+      // Dynamic banking roll & nose pitch when flying or cornering
+      const targetRoll = -steer * (v.flying ? 0.34 : 0.065) * steerFactor;
+      const targetPitch = v.flying ? Math.max(-0.28, Math.min(0.28, -v.vy * 0.015)) : -throttle * 0.025;
+      v.bodyTilt.rotation.z += (targetRoll - v.bodyTilt.rotation.z) * (1 - Math.exp(-9 * dt));
+      v.bodyTilt.rotation.x += (targetPitch - v.bodyTilt.rotation.x) * (1 - Math.exp(-8 * dt));
 
-      if (resolveCircleAABB(v.group.position, v.radius)) {
-        v.vx *= -0.35;
-        v.vz *= -0.35;
-      }
-
-      // Wheels
+      // Fold wheels flat into hover-thruster mode when flying!
+      const targetWheelFold = v.flying ? Math.PI * 0.48 : 0;
       const spin = fVel * dt * 2.2;
       for (let i = 0; i < v.wheels.length; i++) {
-        v.wheels[i].children[0].rotation.x += spin;
-        if (i < 2) v.wheels[i].rotation.y = steer * 0.42;
+        const wPivot = v.wheels[i];
+        wPivot.rotation.z += ((i % 2 === 0 ? targetWheelFold : -targetWheelFold) - wPivot.rotation.z) * (1 - Math.exp(-10 * dt));
+        if (!v.flying) {
+          wPivot.children[0].rotation.x += spin;
+          if (i < 2) wPivot.rotation.y = steer * 0.42;
+        }
+        v.thrusters[i].visible = v.flying;
       }
 
-      // Glowing brake lights
+      // Afterburner exhaust flame glow
+      for (const fl of v.exhausts) {
+        fl.visible = v.flying && (throttle > 0 || v.boosting);
+        if (fl.visible) {
+          const s = (v.boosting ? 1.8 : 0.85) + Math.random() * 0.35;
+          fl.scale.set(v.boosting ? 1.25 : 0.9, s, v.boosting ? 1.25 : 0.9);
+        }
+      }
+
+      // Brake lights
       const braking = throttle < 0 || handbrake;
       for (const bl of v.brakeLights) {
         bl.material.color.setHex(braking ? 0xff2244 : 0x7a0f1f);
       }
 
-      // Police flashing red/blue lightbars & point light glow
+      // Police strobes
       if (v.isPolice && v.redBar && v.blueBar) {
         v.sirenPhase += dt * 14;
         const on = Math.sin(v.sirenPhase) > 0;
         v.redBar.material.color.setHex(on ? 0xff2244 : 0x330812);
         v.blueBar.material.color.setHex(!on ? 0x2299ff : 0x081e36);
         if (v.redLight && v.blueLight) {
-          v.redLight.intensity = on ? 14 : 0;
-          v.blueLight.intensity = !on ? 14 : 0;
+          v.redLight.intensity = on ? 16 : 0;
+          v.blueLight.intensity = !on ? 16 : 0;
         }
       }
     }
 
-    // Driving follow camera
+    // Dynamic chase camera with boost FOV kick
     if (player.vehicle) {
       const pv = player.vehicle;
-      const dist = 10.6 + Math.min(3.5, pv.speed * 0.08);
+      const dist = (pv.flying ? 12.2 : 10.6) + Math.min(4.5, pv.speed * 0.06);
       const camPos = new THREE.Vector3(
         pv.group.position.x - Math.sin(pv.yaw) * dist,
-        pv.group.position.y + 4.4 + Math.min(1.2, pv.speed * 0.025),
+        pv.group.position.y + (pv.flying ? 4.6 : 4.2) + Math.min(1.4, pv.speed * 0.02),
         pv.group.position.z - Math.cos(pv.yaw) * dist
       );
       const look = new THREE.Vector3(
-        pv.group.position.x + Math.sin(pv.yaw) * 8,
-        pv.group.position.y + 1.5,
-        pv.group.position.z + Math.cos(pv.yaw) * 8
+        pv.group.position.x + Math.sin(pv.yaw) * 10,
+        pv.group.position.y + 1.4,
+        pv.group.position.z + Math.cos(pv.yaw) * 10
       );
       camera.position.lerp(camPos, 1 - Math.exp(-8.5 * dt));
       camera.lookAt(look);
       player.yaw = pv.yaw + Math.PI;
+
+      const targetFov = pv.boosting ? 78 : pv.flying ? 68 : 64;
+      if (Math.abs(camera.fov - targetFov) > 0.15) {
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
+        camera.updateProjectionMatrix();
+      }
     }
   }
 }

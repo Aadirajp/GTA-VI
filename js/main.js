@@ -105,11 +105,28 @@ class AudioEngine {
     osc.stop(now + 0.16);
   }
 
-  updateLoops(speed, driving, wanted, heliActive, time) {
+  playRing() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.engOsc.frequency.setTargetAtTime(52 + speed * 2.9, now, 0.08);
-    this.engGain.gain.setTargetAtTime(driving ? 0.035 : 0, now, 0.12);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, now);
+    osc.frequency.setValueAtTime(880, now + 0.07);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+
+  updateLoops(speed, driving, flying, boosting, wanted, heliActive, time) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const baseFreq = flying ? 86 + speed * 3.8 + (boosting ? 55 : 0) : 52 + speed * 2.9;
+    this.engOsc.frequency.setTargetAtTime(baseFreq, now, 0.08);
+    this.engGain.gain.setTargetAtTime(driving ? (boosting ? 0.055 : 0.036) : 0, now, 0.12);
 
     this.sirenOsc.frequency.setTargetAtTime(660 + Math.sin(time * 5.4) * 220, now, 0.05);
     this.sirenGain.gain.setTargetAtTime(wanted > 0 ? 0.015 : 0, now, 0.2);
@@ -165,8 +182,12 @@ const camModeTextEl = document.getElementById('cam-mode-text');
 const wantedWrapEl = document.getElementById('wanted-stars');
 const wantedStars = Array.from(wantedWrapEl.querySelectorAll('.star'));
 const vehHudEl = document.getElementById('vehicle-hud');
+const vehModeEl = document.getElementById('veh-mode');
 const vehNameEl = document.getElementById('veh-name');
 const speedNumEl = document.getElementById('speed-num');
+const altNumEl = document.getElementById('alt-num');
+const ringNumEl = document.getElementById('ring-num');
+const boostFillEl = document.getElementById('boost-fill');
 const actionPromptEl = document.getElementById('action-prompt');
 const lockHintEl = document.getElementById('lock-hint');
 const miniCanvas = document.getElementById('minimapCanvas');
@@ -227,6 +248,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit3') player.switchWeapon(2);
   if (e.code === 'KeyR' && !e.repeat) player.startReload();
   if (e.code === 'KeyV' && !e.repeat) player.toggleCameraMode();
+  if (e.code === 'KeyG' && !e.repeat && player.vehicle) {
+    player.vehicle.flying = !player.vehicle.flying;
+  }
 
   if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
     if (player.vehicle) {
@@ -235,10 +259,11 @@ window.addEventListener('keydown', (e) => {
       player.mesh.position.set(car.group.position.x + Math.cos(car.yaw) * 2.8, car.group.position.y + 0.15, car.group.position.z - Math.sin(car.yaw) * 2.8);
       player.mesh.visible = true;
     } else {
-      const near = vehicles.findNearest(player.pos, 5.8);
+      const near = vehicles.findNearest(player.pos, 6.5);
       if (near) {
         near.isAI = false;
         near.isChasing = false;
+        near.isSkyTraffic = false;
         player.vehicle = near;
       }
     }
@@ -282,13 +307,19 @@ function updateHUD() {
   crosshairEl.classList.toggle('kick', player.recoilKick > 0.014);
 
   if (player.vehicle) {
+    const pv = player.vehicle;
     vehHudEl.classList.remove('hidden');
-    vehNameEl.textContent = player.vehicle.name;
-    speedNumEl.textContent = Math.round(player.vehicle.speed * 2.5);
+    vehHudEl.classList.toggle('flying', pv.flying);
+    vehModeEl.textContent = pv.boosting ? 'BOOST' : pv.flying ? 'FLY' : 'DRIVE';
+    vehNameEl.textContent = pv.name;
+    speedNumEl.textContent = Math.round(pv.speed * 2.5);
+    altNumEl.textContent = Math.max(0, Math.round(pv.group.position.y * 3.28));
+    ringNumEl.textContent = `${npcs.ringsCollected}/${npcs.rings.length}`;
+    boostFillEl.style.width = `${pv.boost.toFixed(0)}%`;
     actionPromptEl.classList.add('hidden');
   } else {
     vehHudEl.classList.add('hidden');
-    const near = vehicles.findNearest(player.pos, 5.8);
+    const near = vehicles.findNearest(player.pos, 6.5);
     actionPromptEl.classList.toggle('hidden', !near || player.dead);
     if (near) actionPromptEl.innerHTML = `Press <kbd>F</kbd> to enter ${near.name}`;
   }
@@ -318,31 +349,26 @@ function drawMinimap() {
     mctx.fillRect(0, cy + (rz - 7 - pz) * s, w, 14 * s);
   }
 
-  // Cash pickups
-  mctx.fillStyle = '#82e894';
-  for (const c of npcs.cashPickups) {
+  // Sky Rings on radar
+  for (const r of npcs.rings) {
+    if (r.collected) continue;
+    const rx = cx + (r.x - px) * s;
+    const rz = cy + (r.z - pz) * s;
+    mctx.strokeStyle = '#24e6ff';
+    mctx.lineWidth = 1.6;
     mctx.beginPath();
-    mctx.arc(cx + (c.mesh.position.x - px) * s, cy + (c.mesh.position.z - pz) * s, 2.8, 0, Math.PI * 2);
-    mctx.fill();
+    mctx.arc(rx, rz, 3.6, 0, Math.PI * 2);
+    mctx.stroke();
   }
 
   const flash = Math.sin(performance.now() * 0.015) > 0;
-  // Vehicles
+  // Vehicles (ground + sky traffic + police)
   for (const v of vehicles.vehicles) {
     if (v === player.vehicle) continue;
     const vx = cx + (v.group.position.x - px) * s;
     const vz = cy + (v.group.position.z - pz) * s;
-    mctx.fillStyle = v.isPolice && v.isChasing ? (flash ? '#ff3355' : '#2f9dff') : 'rgba(255,255,255,0.5)';
+    mctx.fillStyle = v.isPolice && v.isChasing ? (flash ? '#ff3355' : '#2f9dff') : v.flying ? 'rgba(36,230,255,0.65)' : 'rgba(255,255,255,0.45)';
     mctx.fillRect(vx - 2.5, vz - 2.5, 5, 5);
-  }
-
-  // Cops on foot
-  for (const n of npcs.npcs) {
-    if (!n.isPolice || n.dead) continue;
-    mctx.fillStyle = flash ? '#ff3355' : '#2f9dff';
-    mctx.beginPath();
-    mctx.arc(cx + (n.rig.group.position.x - px) * s, cy + (n.rig.group.position.z - pz) * s, 3, 0, Math.PI * 2);
-    mctx.fill();
   }
 
   // Helicopter icon (rotating cross)
@@ -399,25 +425,34 @@ function animate(now) {
       npcs.heli,
       (dmg) => npcs.damageHeli(dmg)
     );
-    if (player.mag[player.weaponIdx] < prevMag) npcs.panicNearby(player.pos, 44);
+    if (player.mag[player.weaponIdx] < prevMag) {
+      npcs.addWanted(0.5);
+    }
 
     vehicles.ensurePoliceCars(npcs.wanted, player.pos);
     vehicles.update(dt, keys, player, camera);
 
-    npcs.update(dt, player, (dmg) => {
-      damageTimer = 0.22;
-      if (player.takeDamage(dmg)) {
-        document.body.classList.add('wasted');
-        if (document.pointerLockElement) document.exitPointerLock();
-        hudEl.classList.add('hidden');
-        crosshairEl.classList.add('hidden');
-        wastedOverlay.classList.remove('hidden');
-      }
-    });
+    npcs.update(
+      dt,
+      player,
+      (dmg) => {
+        damageTimer = 0.22;
+        if (player.takeDamage(dmg)) {
+          document.body.classList.add('wasted');
+          if (document.pointerLockElement) document.exitPointerLock();
+          hudEl.classList.add('hidden');
+          crosshairEl.classList.add('hidden');
+          wastedOverlay.classList.remove('hidden');
+        }
+      },
+      () => audio.playRing()
+    );
 
     audio.updateLoops(
       player.vehicle ? player.vehicle.speed : 0,
       Boolean(player.vehicle),
+      Boolean(player.vehicle && player.vehicle.flying),
+      Boolean(player.vehicle && player.vehicle.boosting),
       npcs.wanted,
       npcs.heli.active,
       elapsed
