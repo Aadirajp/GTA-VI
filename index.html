@@ -17,10 +17,17 @@
 <body>
   <div id="canvas-wrap"></div>
   <div id="damage-vignette"></div>
+  <div id="speed-lines"></div>
   <div id="crosshair" class="hidden"><span></span></div>
   <div id="lock-reticle" class="hidden"><span id="lock-label">LOCK</span></div>
 
   <div id="hud" class="hidden">
+    <!-- Top Center Compass Tape -->
+    <div id="compass-bar">
+      <div id="compass-heading">N</div>
+      <div id="compass-ring-pip"></div>
+    </div>
+
     <!-- Top Center Event Toast -->
     <div id="event-toast">
       <div id="event-title">SKY RING CLEARED</div>
@@ -36,6 +43,7 @@
         <span class="star">★</span>
         <span class="star">★</span>
       </div>
+      <div id="evade-bar" class="hidden"><div id="evade-fill"></div></div>
       <div id="cash-display">$0</div>
       <div id="weapon-panel">
         <div id="weapon-name">CARBINE RIFLE</div>
@@ -43,6 +51,7 @@
       </div>
       <div id="badges-row">
         <div class="mini-badge"><kbd>B</kbd> <span id="car-badge-text">CAR</span></div>
+        <div class="mini-badge"><kbd>U</kbd> <span id="radio-mode-text">RADIO</span></div>
         <div class="mini-badge"><kbd>V</kbd> <span id="cam-mode-text">3RD</span></div>
         <div class="mini-badge"><kbd>T</kbd> <span id="time-mode-text">DUSK</span></div>
         <div class="mini-badge"><kbd>N</kbd> <span id="rain-mode-text">RAIN</span></div>
@@ -125,8 +134,8 @@
         <div><kbd>F / E</kbd> Enter or exit nearest vehicle</div>
         <div><kbd>1 / 2 / 3</kbd> Switch weapon &bull; <kbd>R</kbd> Reload</div>
         <div><kbd>V</kbd> 1st / 3rd person &bull; <kbd>T</kbd> Time of day</div>
-        <div><kbd>N</kbd> Rain toggle &bull; <kbd>M</kbd> Mute SFX</div>
-        <div><kbd>H</kbd> Toggle this controls overlay</div>
+        <div><kbd>U</kbd> Synthwave Radio &bull; <kbd>N</kbd> Rain</div>
+        <div><kbd>M</kbd> Mute SFX &bull; <kbd>H</kbd> Toggle help</div>
       </div>
       <div class="help-foot">Press <kbd>H</kbd> to close</div>
     </div>

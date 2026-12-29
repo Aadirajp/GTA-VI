@@ -100,6 +100,8 @@ export class NPCManager {
     this.ringsCollected = 0;
     this.wave = 1;
     this.nextRingDist = 0;
+    this.nearestRingAngle = null;
+    this.evadeProgress = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.wanted = 0;
@@ -259,12 +261,14 @@ export class NPCManager {
 
     if (nearestRing) {
       this.nextRingDist = Math.round(nearestDist);
+      this.nearestRingAngle = Math.atan2(-(nearestRing.x - player.pos.x), -(nearestRing.z - player.pos.z));
       this.ringBeacon.visible = true;
       this.ringBeacon.position.set(nearestRing.x, Math.max(0, nearestRing.y - 45), nearestRing.z);
       this.ringBeacon.material.color.setHex(nearestRing.color);
       this.ringBeacon.material.opacity = 0.12 + 0.06 * Math.sin(performance.now() * 0.004);
     } else {
       this.nextRingDist = 0;
+      this.nearestRingAngle = null;
       this.ringBeacon.visible = false;
     }
 
@@ -298,11 +302,15 @@ export class NPCManager {
     // Evasion cooldown
     if (this.wanted > 0 && !this.heli.active && this.drones.length === 0) {
       this.evadeTimer += dt;
+      this.evadeProgress = Math.min(1, this.evadeTimer / 11);
       if (this.evadeTimer > 11) {
         this.wantedScore = Math.max(0, this.wantedScore - 1);
         this.wanted = Math.ceil(this.wantedScore);
         this.evadeTimer = 0;
+        this.evadeProgress = 0;
       }
+    } else {
+      this.evadeProgress = 0;
     }
 
     // 2+ Stars Aerial Police Drones

@@ -1,6 +1,6 @@
-# LEONIDA — 3D Open-World Action Game
+# SCHENGHEN CITY — 3D Flying-Car Open World
 
-A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI, built with **Three.js (v0.164.1)** via ES module CDN importmap, **EffectComposer + UnrealBloomPass**, procedural canvas textures, and Web Audio API sound effects. Zero build step, zero npm dependencies — pure static files ready for Vercel.
+A cinematic, browser-based 3D open-world **flying-car action game** built with **Three.js (v0.164.1)** via ES module CDN importmap, **EffectComposer + UnrealBloomPass**, procedural canvas textures, and a synthesized **Web Audio API** sound & **Synthwave Radio** engine. Zero build step, zero npm dependencies — pure static files ready for Vercel.
 
 **[Play Live Demo →](https://leonida-3d.vercel.app)**
 
@@ -12,17 +12,24 @@ A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI,
 
 ## Features
 
-- **Cinematic Post-Processing** — `ACESFilmicToneMapping`, soft PCF shadows, exponential twilight fog, and `UnrealBloomPass` so headlights, brake lights, muzzle flashes, skyscraper windows, and police lightbars glow.
-- **Procedural Textures (`js/textures.js`)** — Runtime-generated `CanvasTexture` assets for wet reflective asphalt with lane markings, emissive skyscraper window grids, brick alley walls, dirt mountain trails, wildflower grass, and green overhead highway gantry signs.
-- **Multi-Zone 3D World (`js/world.js`)**
-  - **Downtown & Highway:** Glowing high-rise skyline, 4-lane wet highway with overhead gantry signs, warm streetlight pools, and brick side-alleys.
-  - **Hills & Landmark:** Sloped terrain overlooking the city with a backlit hillside **LEONIDA** sign and winding dirt mountain trails lined with pines and rocks.
-  - **Coastline:** Animated shimmering ocean along the eastern shore.
-- **1st-Person & 3rd-Person Modes (`js/player.js`)** — Toggle instantly with `V`. Features an articulated 3D character in third-person and a detailed weapon viewmodel with ADS zoom, recoil kick, reload tilt, muzzle flash light, and tracer streaks in first-person.
-- **Glossy Vehicles & Traffic (`js/vehicles.js`)** — Clearcoat Muscle GT (red with silver racing stripe), Sports Coupe, Armored SUV, and flashing Police Cruiser with headlight `SpotLight` cone, glowing brake lights, suspension tilt, handbrake drift, and ambient highway traffic.
-- **Pedestrians, Wanted System & Helicopter (`js/npcs.js`)** — Fleeing sidewalk pedestrians that drop cash when downed, escalating 1–5 star police response, and a **3D Police Helicopter** at 3+ stars with spinning rotors, volumetric-style searchlight cone, and aerial gunfire.
-- **Procedural Audio (`js/main.js`)** — Synthesized gunshots, reload clicks, car engine hum, police siren wail, and helicopter rotor hum via the Web Audio API.
-- **GTA V-Style HUD** — Bottom-left rectangular radar minimap with health (green) & armor (blue) bars, top-right wanted stars, cash, weapon/ammo readout, center crosshair, and slow-mo desaturated `WASTED` respawn overlay.
+- **Cinematic Neon-Noir Visuals** — `ACESFilmicToneMapping`, soft PCF shadows, procedural PMREM neon environment reflections, exponential twilight fog, `UnrealBloomPass`, rain streaks (`N`), starfield, drifting neon clouds, and `T` time-of-day cycling (`DUSK` / `MIDNIGHT` / `SUNSET`).
+- **Living Metropolis (`js/world.js`)**
+  - **Dense Skyline:** 20+ glass & brick skyscrapers with emissive window grids, neon trims, blinking aviation spire strobes, rooftop HVAC/skylight details, glowing helipad corner beacons, and **4 animated giant TVs** (`SCHENGHEN TV`, `DELUXO GT`, `ATC RADAR`, `EUROPA SKYLINE`).
+  - **Elevated Maglev Sky-Train:** 4-car neon monorail looping through downtown alongside the wet highway.
+  - **Landmarks:** Dual landable neon skybridges, painted crosswalks, street-level neon arcade awnings, 4 sweeping rooftop searchlight beams, elevated skyway guide chevrons, coastal pier with a **rotating volumetric lighthouse beam**, rotating **neon Ferris wheel**, hillside **SCHENGHEN** sign, and a distant horizon skyline ring.
+- **Flying Cars & Combat (`js/vehicles.js`)**
+  - Switchable vehicles (`B`): **DELUXO GT**, **NOVA SPINNER**, and **OBSIDIAN HOVER** (plus chasing **LPD INTERCEPTOR** cop cars).
+  - Toggle **Hover / Flight Mode (`G`)** with folding hover thrusters, **Afterburner Boost (`Shift`)** with radial speed lines & wingtip contrails, **auto-lock 3D plasma cannons (`LMB`)** with a projected HUD lock-on reticle, vehicle-to-vehicle bump physics + sparks, neon **under-car glow**, ocean **hydro-safe auto-hover**, and expanding **3D explosion shockwave rings**.
+  - **Stunt & Skill Bonuses:** Rooftop landings (`+$250`), street drifts (`+$150`), high-speed near misses (`+$200`), and reaching the Stratosphere (`+$350`).
+- **Sky Rings, Repair Crates & Wanted System (`js/npcs.js`)**
+  - Infinite **Sky Ring waves** with a vertical beacon beam on the nearest ring, `×1`–`×4` combo multipliers, live distance readout, and rooftop green **Repair & Armor** crates.
+  - Escalating **1–5 star Wanted Level**: police interceptors, **2+ star Aerial Police Drones**, and a **3+ star Police Helicopter** with a volumetric spotlight that tracks the player in real time, plus an **evade progress bar**.
+- **On-Foot Action & Jetpack Glide (`js/player.js`)**
+  - Toggle **1st / 3rd person (`V`)**, aim down sights (`RMB`), shoot (`LMB`), switch weapons (`1/2/3`), reload (`R`), walk on skyscraper roofs & skybridges, and hold `Space` mid-air for a **slow-fall jetpack glide**.
+- **Procedural Audio & Synthwave Radio (`js/main.js`)**
+  - Web Audio API engine/turbine hum, siren, chopper rotor, rain bed, shots, plasma, explosions, reload, combo chimes, **plus 2 procedural Synthwave Radio stations** (`U`: `NIGHTDRIVE` / `EUROBEAT` / `OFF`).
+- **HUD & Persistence**
+  - Top-center **Compass Tape** with nearest-ring diamond pip, rectangular **radar minimap**, **persistent `localStorage` Best Stats** (Cash / Wave / Top MPH), floating event toasts, `H` controls modal, and slow-mo `WASTED` respawn overlay.
 
 ---
 
@@ -30,16 +37,19 @@ A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI,
 
 | Key | Action |
 | --- | --- |
-| `WASD` / `Arrow Keys` | Move / Drive |
-| `Mouse` | Look & Aim (click viewport to lock pointer) |
-| `Shift` | Sprint |
-| `Space` | Jump / Handbrake Drift |
-| `Left Click` | Fire Weapon |
-| `Right Click` | Aim Down Sights (ADS) |
-| `1` / `2` / `3` | Switch Weapon (Carbine Rifle / 9mm Pistol / Combat Shotgun) |
-| `R` | Reload |
-| `V` | Toggle First-Person / Third-Person Camera |
-| `F` / `E` | Enter / Exit Nearest Vehicle |
+| `WASD` / `Arrow Keys` | Drive, fly, or walk |
+| `G` | Toggle hover / flight mode |
+| `SPACE` / `C` | Climb / descend (handbrake drift on road; jetpack glide on foot) |
+| `SHIFT` | Afterburner boost / sprint |
+| `LMB` | Fire auto-lock plasma cannons / weapon |
+| `RMB` | Aim Down Sights (on foot) |
+| `B` | Cycle car (`DELUXO GT` / `NOVA SPINNER` / `OBSIDIAN HOVER`) |
+| `F` / `E` | Enter / exit nearest vehicle |
+| `1` / `2` / `3` / `R` | Switch weapon / Reload |
+| `V` | Toggle 1st / 3rd person camera |
+| `U` | Cycle Synthwave Radio (`OFF` / `NIGHTDRIVE` / `EUROBEAT`) |
+| `T` / `N` / `M` | Cycle time of day / Toggle rain / Mute SFX |
+| `H` | Toggle controls & systems help modal |
 
 ---
 
@@ -47,15 +57,15 @@ A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI,
 
 ```text
 .
-├── index.html       # Importmap CDN config, HUD markup, Start & WASTED overlays
-├── style.css        # Translucent GTA V HUD styling & desaturation effects
+├── index.html       # Importmap CDN config, HUD markup, compass, Start/Help/WASTED overlays
+├── style.css        # Neon-noir translucent HUD, lock-on reticle, speed lines & modals
 ├── js/
-│   ├── textures.js  # Procedural CanvasTexture generators
-│   ├── world.js     # Sky dome, terrain, highway, skyline, hills, coastline & colliders
-│   ├── player.js    # 1st/3rd-person controller, weapons, raycast shooting & viewmodel
-│   ├── vehicles.js  # Clearcoat 3D cars, physics, headlights, drift & traffic AI
-│   ├── npcs.js      # Pedestrians, cash drops, police AI & 3+ star helicopter
-│   └── main.js      # EffectComposer bloom loop, radar minimap, audio & HUD updates
+│   ├── textures.js  # Procedural CanvasTexture generators (wet road, windows, 4 TVs, signs)
+│   ├── world.js     # Sky dome, skyline, maglev train, bridges, Ferris wheel, lighthouse & rain
+│   ├── player.js    # 1st/3rd-person controller, weapons, viewmodel & jetpack slow-fall glide
+│   ├── vehicles.js  # Flying cars, auto-lock plasma, contrails, shockwaves, drifts & stunts
+│   ├── npcs.js      # Sky ring waves, beacon, repair crates, drones & tracking helicopter
+│   └── main.js      # EffectComposer bloom loop, synthwave radio, compass, minimap & stats
 ├── vercel.json      # Static deployment config
 ├── .gitignore
 └── LICENSE          # MIT License
@@ -65,29 +75,18 @@ A cinematic, browser-based 3D open-world action game inspired by GTA V / GTA VI,
 
 ## Run Locally
 
-Because the game uses ES modules (`type="module"`), serve it over a local HTTP server instead of opening `index.html` via `file://`:
-
 ```bash
-# Option 1: Python
 python3 -m http.server 8000
-
-# Option 2: Node
-npx serve .
+# then open http://localhost:8000
 ```
 
-Then open `http://localhost:8000` in a modern WebGL-capable browser.
+## Deploy
 
----
+Pure static files — no build step required. Run:
 
-## Deployment
-
-The project is pure static files with no build step. Deploy directly to **Vercel**:
-
-1. Import this repository in Vercel.
-2. Leave **Framework Preset** as `Other`, **Build Command** empty, and **Output Directory** as root (`.`).
-3. Click **Deploy**.
-
----
+```bash
+npx vercel --prod
+```
 
 ## License
 

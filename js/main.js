@@ -19,6 +19,80 @@ class AudioEngine {
     this.chopperOsc = null;
     this.chopperGain = null;
     this.rainGain = null;
+    this.radioStations = ['OFF', 'NIGHTDRIVE', 'EUROBEAT'];
+    this.radioIdx = 0;
+    this.radioAccum = 0;
+    this.radioStep = 0;
+  }
+
+  cycleRadio() {
+    this.radioIdx = (this.radioIdx + 1) % this.radioStations.length;
+    this.radioStep = 0;
+    this.radioAccum = 0;
+    return this.radioStations[this.radioIdx];
+  }
+
+  updateRadio(dt) {
+    if (!this.ctx || this.muted || this.radioIdx === 0) return;
+    const isEuro = this.radioIdx === 2;
+    const stepDur = isEuro ? 0.112 : 0.144; // ~134 BPM vs ~104 BPM
+    this.radioAccum += dt;
+    if (this.radioAccum < stepDur) return;
+    this.radioAccum -= stepDur;
+
+    const now = this.ctx.currentTime;
+    const step = this.radioStep++;
+    const bassNotes = isEuro
+      ? [110, 110, 130.8, 110, 146.8, 146.8, 130.8, 98]
+      : [65.4, 65.4, 73.4, 82.4, 55, 55, 65.4, 73.4];
+    const arpNotes = isEuro
+      ? [440, 523.2, 659.2, 880, 587.3, 659.2, 783.9, 659.2]
+      : [261.6, 329.6, 392.0, 523.2, 329.6, 392.0, 440.0, 392.0];
+
+    // Rolling Outrun bass note
+    const bOsc = this.ctx.createOscillator();
+    const bFilt = this.ctx.createBiquadFilter();
+    const bGain = this.ctx.createGain();
+    bOsc.type = 'sawtooth';
+    bOsc.frequency.value = bassNotes[Math.floor(step / 2) % bassNotes.length];
+    bFilt.type = 'lowpass';
+    bFilt.frequency.setValueAtTime(isEuro ? 520 : 360, now);
+    bFilt.frequency.exponentialRampToValueAtTime(140, now + stepDur * 0.9);
+    bGain.gain.setValueAtTime(0.032, now);
+    bGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.95);
+    bOsc.connect(bFilt);
+    bFilt.connect(bGain);
+    bGain.connect(this.ctx.destination);
+    bOsc.start(now);
+    bOsc.stop(now + stepDur);
+
+    // Shimmering synthwave arp on alternating steps
+    if (step % 2 === 0 || isEuro) {
+      const aOsc = this.ctx.createOscillator();
+      const aGain = this.ctx.createGain();
+      aOsc.type = isEuro ? 'square' : 'triangle';
+      aOsc.frequency.value = arpNotes[step % arpNotes.length];
+      aGain.gain.setValueAtTime(isEuro ? 0.014 : 0.022, now);
+      aGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 1.4);
+      aOsc.connect(aGain);
+      aGain.connect(this.ctx.destination);
+      aOsc.start(now);
+      aOsc.stop(now + stepDur * 1.45);
+    }
+
+    // Soft punchy kick on quarter beats
+    if (step % 4 === 0) {
+      const kOsc = this.ctx.createOscillator();
+      const kGain = this.ctx.createGain();
+      kOsc.frequency.setValueAtTime(125, now);
+      kOsc.frequency.exponentialRampToValueAtTime(40, now + 0.11);
+      kGain.gain.setValueAtTime(0.055, now);
+      kGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      kOsc.connect(kGain);
+      kGain.connect(this.ctx.destination);
+      kOsc.start(now);
+      kOsc.stop(now + 0.14);
+    }
   }
 
   unlock() {
@@ -241,6 +315,12 @@ const helpModalEl = document.getElementById('help-modal');
 const startBestEl = document.getElementById('start-best-stats');
 const wastedBestEl = document.getElementById('wasted-best-stats');
 const damageVigEl = document.getElementById('damage-vignette');
+const speedLinesEl = document.getElementById('speed-lines');
+const compassHeadingEl = document.getElementById('compass-heading');
+const compassRingPipEl = document.getElementById('compass-ring-pip');
+const evadeBarEl = document.getElementById('evade-bar');
+const evadeFillEl = document.getElementById('evade-fill');
+const radioModeTextEl = document.getElementById('radio-mode-text');
 const eventToastEl = document.getElementById('event-toast');
 const eventTitleEl = document.getElementById('event-title');
 const eventValueEl = document.getElementById('event-value');
@@ -400,6 +480,12 @@ window.addEventListener('keydown', (e) => {
     const muted = audio.toggleMute();
     muteModeTextEl.textContent = muted ? 'MUTE' : 'SFX';
   }
+  if (e.code === 'KeyU' && !e.repeat) {
+    audio.unlock();
+    const st = audio.cycleRadio();
+    radioModeTextEl.textContent = st === 'OFF' ? 'RADIO' : st.slice(0, 5);
+    showEvent('SYNTHWAVE RADIO', st);
+  }
   if (e.code === 'KeyG' && !e.repeat && player.vehicle) {
     player.vehicle.flying = !player.vehicle.flying;
   }
@@ -473,6 +559,34 @@ function updateHUD(dt) {
 
   wantedStars.forEach((s, i) => s.classList.toggle('active', i < npcs.wanted));
   wantedWrapEl.classList.toggle('evading', npcs.wanted > 0 && !npcs.inSight);
+  if (evadeBarEl && evadeFillEl) {
+    evadeBarEl.classList.toggle('hidden', npcs.wanted === 0 || npcs.evadeProgress <= 0.01);
+    evadeFillEl.style.width = `${Math.round(npcs.evadeProgress * 100)}%`;
+  }
+
+  // Boost radial speed lines
+  if (speedLinesEl) {
+    const boostAmt = player.vehicle && player.vehicle.boosting ? 0.68 : player.vehicle && player.vehicle.speed > 56 ? 0.28 : 0;
+    speedLinesEl.style.opacity = boostAmt.toFixed(2);
+  }
+
+  // Top-center Compass Heading + nearest Sky Ring diamond pip
+  if (compassHeadingEl && compassRingPipEl) {
+    const deg = ((-player.yaw * 180) / Math.PI % 360 + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const label = dirs[Math.round(deg / 45) % 8];
+    compassHeadingEl.textContent = `${label}  ${Math.round(deg)}°`;
+    if (npcs.nearestRingAngle !== null) {
+      let rel = npcs.nearestRingAngle - player.yaw;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      const pct = Math.max(8, Math.min(92, 50 - (rel / Math.PI) * 90));
+      compassRingPipEl.style.left = `${pct}%`;
+      compassRingPipEl.style.opacity = '1';
+    } else {
+      compassRingPipEl.style.opacity = '0';
+    }
+  }
 
   crosshairEl.classList.toggle('hidden', !started || Boolean(player.vehicle) || player.dead);
   crosshairEl.classList.toggle('ads', ads);
@@ -679,6 +793,7 @@ function animate(now) {
 
     updateBestStats();
 
+    audio.updateRadio(rawDt);
     audio.updateLoops(
       player.vehicle ? player.vehicle.speed : 0,
       Boolean(player.vehicle),

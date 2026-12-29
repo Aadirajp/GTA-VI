@@ -427,6 +427,7 @@ export function buildWorld(scene, renderer = null) {
   ];
 
   let seed = 1;
+  const strobeTips = [];
   function addSkyscraper(x1, x2, z1, z2, h, hasHelipad = false, tvTex = null, isBrick = false, bannerIdx = -1) {
     const w = x2 - x1;
     const dLen = z2 - z1;
@@ -481,6 +482,20 @@ export function buildWorld(scene, renderer = null) {
           scene.add(b);
         }
       }
+    } else {
+      // Rooftop mechanical details (HVAC units + skylight vents) so roofs feel rich when flying past
+      const acMat = new THREE.MeshStandardMaterial({ color: 0x262c3a, roughness: 0.65, metalness: 0.45 });
+      const ventMat = new THREE.MeshStandardMaterial({ color: 0x161a24, roughness: 0.4, metalness: 0.7 });
+      for (let u = 0; u < 2; u++) {
+        const uw = 2.6 + ((seed + u) % 3) * 0.9;
+        const ud = 2.2 + (u % 2) * 1.1;
+        const ac = new THREE.Mesh(new THREE.BoxGeometry(uw, 1.35, ud), acMat);
+        ac.position.set(cx + (u === 0 ? -w * 0.22 : w * 0.2), h + 0.68, cz + (u === 0 ? -dLen * 0.18 : dLen * 0.16));
+        scene.add(ac);
+      }
+      const skylight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, 0.45, dLen * 0.28), ventMat);
+      skylight.position.set(cx, h + 0.22, cz);
+      scene.add(skylight);
     }
 
     if (tvTex) {
@@ -533,12 +548,11 @@ export function buildWorld(scene, renderer = null) {
       );
       spire.position.set(cx, h + 9, cz);
       scene.add(spire);
-      const tip = new THREE.Mesh(
-        new THREE.SphereGeometry(0.65, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xff2c55 })
-      );
+      const tipMat = new THREE.MeshBasicMaterial({ color: 0xff2c55 });
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), tipMat);
       tip.position.set(cx, h + 18.2, cz);
       scene.add(tip);
+      strobeTips.push({ mesh: tip, phase: seed * 0.9 });
     }
   }
 
@@ -767,6 +781,71 @@ export function buildWorld(scene, renderer = null) {
 
   const rain = buildRainSystem(scene);
 
+  // Elevated Maglev Sky-Train loop gliding through downtown alongside the highway
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x242b3c, metalness: 0.78, roughness: 0.28 });
+  const railGlowMat = new THREE.MeshBasicMaterial({ color: 0x24e6ff });
+  const railY = 14.5;
+  const railHalfX = 16.2;
+  const railHalfZ = 128;
+
+  const railPts = [
+    new THREE.Vector3(-railHalfX, railY, -railHalfZ),
+    new THREE.Vector3(railHalfX, railY, -railHalfZ),
+    new THREE.Vector3(railHalfX, railY, railHalfZ),
+    new THREE.Vector3(-railHalfX, railY, railHalfZ),
+  ];
+  const railCurve = new THREE.CatmullRomCurve3(railPts, true, 'catmullrom', 0.14);
+  const railTube = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 120, 0.48, 6, true), railMat);
+  scene.add(railTube);
+  const railLight = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 120, 0.18, 4, true), railGlowMat);
+  railLight.position.y = -0.45;
+  scene.add(railLight);
+
+  // Support pillars for the elevated monorail
+  for (const sx of [-railHalfX, railHalfX]) {
+    for (let z = -108; z <= 108; z += 54) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, railY, 6), railMat);
+      p.position.set(sx, railY * 0.5, z);
+      scene.add(p);
+    }
+  }
+
+  // 4-car sleek neon Maglev Sky-Train
+  const trainCars = [];
+  const trainBodyMat = new THREE.MeshStandardMaterial({ color: 0xe6edf6, metalness: 0.7, roughness: 0.22 });
+  const trainWinMat = new THREE.MeshBasicMaterial({ color: 0x24e6ff });
+  const trainStripeMat = new THREE.MeshBasicMaterial({ color: 0xff2ea6 });
+  for (let i = 0; i < 4; i++) {
+    const cg = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.0, 7.6), trainBodyMat);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.72, 6.2), trainWinMat);
+    win.position.y = 0.28;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.22, 7.7), trainStripeMat);
+    stripe.position.y = -0.62;
+    cg.add(body, win, stripe);
+    if (i === 0) {
+      const head = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.2), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      head.position.set(0, -0.2, 3.85);
+      cg.add(head);
+    }
+    scene.add(cg);
+    trainCars.push(cg);
+  }
+  let trainT = 0;
+
+  // High-altitude drifting neon cloud / mist slabs
+  const clouds = [];
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0x6f5ea8, transparent: true, opacity: 0.09, depthWrite: false });
+  for (let i = 0; i < 16; i++) {
+    const cl = new THREE.Mesh(
+      new THREE.BoxGeometry(38 + (i % 4) * 18, 3.2, 26 + (i % 3) * 14),
+      cloudMat
+    );
+    cl.position.set((Math.random() - 0.5) * 440, 128 + (i % 4) * 16, (Math.random() - 0.5) * 440);
+    scene.add(cl);
+    clouds.push({ mesh: cl, speed: 3.5 + (i % 5) * 1.4 });
+  }
+
   // Time-of-day presets (toggle with T)
   const presets = [
     { name: 'DUSK', top: 0x070a1c, mid: 0x3a1c5c, hor: 0xe66a4e, fog: 0x19142c, sun: 0xffa46b, sunI: 1.5, hemiI: 0.85, starO: 0.78 },
@@ -802,6 +881,29 @@ export function buildWorld(scene, renderer = null) {
     for (const sb of searchBeams) {
       sb.mesh.rotation.z = Math.sin(time * 0.4 + sb.phase) * 0.34;
       sb.mesh.rotation.x = Math.cos(time * 0.32 + sb.phase) * 0.28;
+    }
+
+    // Blinking red aviation warning strobes on skyscraper spires
+    for (const st of strobeTips) {
+      const on = Math.sin(time * 4.2 + st.phase) > 0.2;
+      st.mesh.material.color.setHex(on ? 0xff2c55 : 0x380812);
+    }
+
+    // Smoothly glide the 4-car Maglev Sky-Train around the elevated loop
+    trainT = (trainT + dt * 0.038) % 1;
+    for (let i = 0; i < trainCars.length; i++) {
+      const u = (trainT - i * 0.014 + 1) % 1;
+      const uNext = (u + 0.004) % 1;
+      const pos = railCurve.getPointAt(u);
+      const ahead = railCurve.getPointAt(uNext);
+      trainCars[i].position.set(pos.x, pos.y + 1.35, pos.z);
+      trainCars[i].lookAt(ahead.x, ahead.y + 1.35, ahead.z);
+    }
+
+    // Drifting high-altitude clouds
+    for (const c of clouds) {
+      c.mesh.position.x += c.speed * dt;
+      if (c.mesh.position.x > 260) c.mesh.position.x = -260;
     }
 
     for (let i = 0; i < oPos.count; i++) {

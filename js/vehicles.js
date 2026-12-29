@@ -207,8 +207,11 @@ export class VehicleManager {
     this.vehicles = [];
     this.bolts = []; // Fired car plasma cannon projectiles
     this.particles = []; // Sparks / explosions / boost puffs
+    this.shockwaves = []; // Expanding horizontal blast rings on vehicle/drone kills
     this.contrails = []; // Fading neon light trails behind flying cars
     this.contrailTimer = 0;
+    this.nearMissCooldown = 0;
+    this.stratosphereAwarded = false;
     this.lockedTarget = null; // Soft lock-on target for HUD reticle & plasma auto-elevation
     this.fireCooldown = 0;
     this.shake = 0;
@@ -292,6 +295,22 @@ export class VehicleManager {
         cruiseAlt: alt,
       });
     }
+  }
+
+  spawnShockwave(pos, color = 0xff6b35, maxRadius = 18) {
+    const geo = new THREE.RingGeometry(0.9, 1.8, 28);
+    geo.rotateX(-Math.PI * 0.5);
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(pos);
+    this.scene.add(m);
+    this.shockwaves.push({ mesh: m, life: 0.52, maxLife: 0.52, maxRadius });
   }
 
   spawnBurst(pos, color = 0x24e6ff, count = 14, speed = 18) {
@@ -479,6 +498,7 @@ export class VehicleManager {
           this.spawnBurst(b.mesh.position, 0xffae34, 8, 12);
           if (v.hp <= 0) {
             this.spawnBurst(v.group.position, 0xff3355, 22, 26);
+            this.spawnShockwave(v.group.position, 0xff3355, 19);
             this.scene.remove(v.group);
             this.vehicles.splice(j, 1);
             if (onKill) onKill('INTERCEPTOR', 400);
@@ -497,6 +517,7 @@ export class VehicleManager {
             this.spawnBurst(b.mesh.position, 0x24e6ff, 8, 14);
             if (d.hp <= 0) {
               this.spawnBurst(d.group.position, 0xff8f3a, 20, 24);
+              this.spawnShockwave(d.group.position, 0x24e6ff, 15);
               this.scene.remove(d.group);
               npcs.drones.splice(j, 1);
               if (onKill) onKill('DRONE', 300);
@@ -512,12 +533,17 @@ export class VehicleManager {
           npcs.damageHeli(35);
           hit = true;
           this.spawnBurst(b.mesh.position, 0xffae34, 10, 16);
-          if (!npcs.heli.active && onKill) onKill('HELICOPTER', 1200);
+          if (!npcs.heli.active) {
+            this.spawnShockwave(npcs.heli.group.position, 0xffae34, 28);
+            if (onKill) onKill('HELICOPTER', 1200);
+          }
         }
       }
 
       if (hit || b.life <= 0) {
         this.scene.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        b.mesh.material.dispose();
         this.bolts.splice(i, 1);
       }
     }
@@ -546,6 +572,22 @@ export class VehicleManager {
         this.scene.remove(c.mesh);
         c.mesh.material.dispose();
         this.contrails.splice(i, 1);
+      }
+    }
+
+    // Update expanding horizontal explosion shockwave rings
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.life -= dt;
+      const t = 1 - Math.max(0, sw.life / sw.maxLife);
+      const scale = 1 + t * sw.maxRadius;
+      sw.mesh.scale.set(scale, scale, 1);
+      sw.mesh.material.opacity = (1 - t) * 0.85;
+      if (sw.life <= 0) {
+        this.scene.remove(sw.mesh);
+        sw.mesh.geometry.dispose();
+        sw.mesh.material.dispose();
+        this.shockwaves.splice(i, 1);
       }
     }
   }
@@ -722,6 +764,13 @@ export class VehicleManager {
         v.vy = 0;
       }
 
+      // Ocean rescue: auto-engage hover thrusters if a ground car drops into water
+      if (v === player.vehicle && v.group.position.y < -1.1 && !v.flying) {
+        v.flying = true;
+        v.vy = 10;
+        if (onEvent) onEvent('HOVER AUTO-ENGAGE', 'HYDRO-SAFE');
+      }
+
       if (resolveCircleAABB(v.group.position, v.radius, v.group.position.y)) {
         if (v === player.vehicle && v.speed > 18) {
           this.shake = Math.max(this.shake, 0.35);
@@ -773,17 +822,40 @@ export class VehicleManager {
       }
     }
 
-    // Vehicle-to-vehicle bump separation + sparks
+    if (this.nearMissCooldown > 0) this.nearMissCooldown -= dt;
+
+    // Stunt bonuses: Stratosphere altitude & high-speed Near-Miss buzz
+    if (player.vehicle && !this.stratosphereAwarded && player.vehicle.group.position.y * 3.28 >= 350) {
+      this.stratosphereAwarded = true;
+      player.cash += 350;
+      if (onEvent) onEvent('STRATOSPHERE REACHED', '+$350');
+    }
+
+    // Vehicle-to-vehicle bump separation + sparks + near-miss detection
     for (let i = 0; i < this.vehicles.length; i++) {
       const a = this.vehicles[i];
       for (let j = i + 1; j < this.vehicles.length; j++) {
         const b = this.vehicles[j];
         const dy = Math.abs(a.group.position.y - b.group.position.y);
-        if (dy > 2.4) continue;
+        if (dy > 3.2) continue;
         const dx = b.group.position.x - a.group.position.x;
         const dz = b.group.position.z - a.group.position.z;
         const dist = Math.hypot(dx, dz);
         const minDist = a.radius + b.radius;
+
+        if (
+          this.nearMissCooldown <= 0 &&
+          (a === player.vehicle || b === player.vehicle) &&
+          dist > minDist &&
+          dist < minDist + 3.4 &&
+          player.vehicle.speed > 28
+        ) {
+          this.nearMissCooldown = 2.6;
+          player.cash += 200;
+          if (onEvent) onEvent('NEAR MISS', '+$200');
+        }
+
+        if (dy > 2.4) continue;
         if (dist > 0.001 && dist < minDist) {
           const nx = dx / dist;
           const nz = dz / dist;
