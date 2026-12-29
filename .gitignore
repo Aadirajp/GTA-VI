@@ -1,0 +1,15 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs & Temp
+*.log
+*.tmp
+
+# Local tooling / deployment
+node_modules/
+.vercel/
+.env
+.env.*
