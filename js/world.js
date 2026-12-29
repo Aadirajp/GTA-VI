@@ -428,6 +428,7 @@ export function buildWorld(scene, renderer = null) {
 
   let seed = 1;
   const strobeTips = [];
+  const helipadRings = [];
   function addSkyscraper(x1, x2, z1, z2, h, hasHelipad = false, tvTex = null, isBrick = false, bannerIdx = -1) {
     const w = x2 - x1;
     const dLen = z2 - z1;
@@ -482,6 +483,14 @@ export function buildWorld(scene, renderer = null) {
           scene.add(b);
         }
       }
+      const padRing = new THREE.Mesh(
+        new THREE.TorusGeometry(Math.min(w, dLen) * 0.3, 0.22, 6, 24),
+        new THREE.MeshBasicMaterial({ color: 0x7effa6, transparent: true, opacity: 0.45 })
+      );
+      padRing.rotation.x = Math.PI * 0.5;
+      padRing.position.set(cx, h + 0.9, cz);
+      scene.add(padRing);
+      helipadRings.push({ mesh: padRing, phase: seed * 0.7 });
     } else {
       // Rooftop mechanical details (HVAC units + skylight vents) so roofs feel rich when flying past
       const acMat = new THREE.MeshStandardMaterial({ color: 0x262c3a, roughness: 0.65, metalness: 0.45 });
@@ -889,6 +898,13 @@ export function buildWorld(scene, renderer = null) {
       st.mesh.material.color.setHex(on ? 0xff2c55 : 0x380812);
     }
 
+    // Pulsing green neon landing halos above helipads
+    for (const hr of helipadRings) {
+      hr.mesh.material.opacity = 0.25 + 0.28 * (0.5 + 0.5 * Math.sin(time * 2.6 + hr.phase));
+      const s = 0.96 + 0.06 * Math.sin(time * 2.6 + hr.phase);
+      hr.mesh.scale.set(s, s, 1);
+    }
+
     // Smoothly glide the 4-car Maglev Sky-Train around the elevated loop
     trainT = (trainT + dt * 0.038) % 1;
     for (let i = 0; i < trainCars.length; i++) {
@@ -930,6 +946,7 @@ export function buildWorld(scene, renderer = null) {
       return rain.enabled;
     },
     getTimeName: () => presets[presetIdx].name,
+    getTrainPositions: () => trainCars.map((c) => c.position),
   };
 }
 

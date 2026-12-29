@@ -435,7 +435,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 renderer.domElement.addEventListener('click', () => {
-  if (started && !player.dead && !pointerLocked) renderer.domElement.requestPointerLock();
+  if (started && !player.dead && !pointerLocked && !player.vehicle) {
+    renderer.domElement.requestPointerLock();
+  }
 });
 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -462,7 +464,14 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
-  if (!started || player.dead) return;
+  if (!started) {
+    if (e.code === 'Enter') playBtn.click();
+    return;
+  }
+  if (player.dead) {
+    if (e.code === 'Enter' || e.code === 'Space') respawnBtn.click();
+    return;
+  }
 
   if (e.code === 'Digit1') player.switchWeapon(0);
   if (e.code === 'Digit2') player.switchWeapon(1);
@@ -543,10 +552,20 @@ respawnBtn.addEventListener('click', () => {
   document.body.classList.remove('wasted');
   player.reset();
   npcs.reset();
+  vehicles.stratosphereAwarded = false;
   wastedOverlay.classList.add('hidden');
   hudEl.classList.remove('hidden');
   renderer.domElement.requestPointerLock();
 });
+
+let lastDistrict = '';
+function getDistrictName(pos) {
+  if (pos.y * 3.28 >= 320) return 'STRATOSPHERE';
+  if (pos.x > 118) return 'COASTAL PIER';
+  if (pos.x < -112) return 'SCHENGHEN HILLS';
+  if (Math.abs(pos.x) < 16) return 'SKYWAY 101';
+  return 'DOWNTOWN CORE';
+}
 
 function updateHUD(dt) {
   cashEl.textContent = `$${player.cash.toLocaleString()}`;
@@ -661,6 +680,15 @@ function drawMinimap() {
   mctx.fillRect(cx + (HIGHWAY_X - 12 - px) * s, 0, 24 * s, h);
   for (const rz of CROSS_ZS) {
     mctx.fillRect(0, cy + (rz - 7 - pz) * s, w, 14 * s);
+  }
+
+  // Elevated Maglev Sky-Train live cars on radar
+  const trainPts = world.getTrainPositions ? world.getTrainPositions() : [];
+  mctx.fillStyle = '#ff2ea6';
+  for (const tp of trainPts) {
+    const tx = cx + (tp.x - px) * s;
+    const tz = cy + (tp.z - pz) * s;
+    mctx.fillRect(tx - 2.2, tz - 2.2, 4.4, 4.4);
   }
 
   // Rooftop repair crates (green squares)
@@ -792,6 +820,12 @@ function animate(now) {
     );
 
     updateBestStats();
+
+    const distName = getDistrictName(player.pos);
+    if (distName !== lastDistrict) {
+      if (lastDistrict !== '') showEvent(distName, 'ENTERING SECTOR');
+      lastDistrict = distName;
+    }
 
     audio.updateRadio(rawDt);
     audio.updateLoops(
