@@ -117,6 +117,21 @@ export class NPCManager {
       fireCooldown: 1.5,
     };
 
+    // Vertical sky beacon beam marking the nearest uncollected Sky Ring
+    const beaconGeo = new THREE.CylinderGeometry(0.55, 1.8, 170, 12, 1, true);
+    beaconGeo.translate(0, 85, 0);
+    this.ringBeacon = new THREE.Mesh(
+      beaconGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0x24e6ff,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    scene.add(this.ringBeacon);
+
     this.spawnSkyRings(1);
     this.spawnRooftopRepairs();
   }
@@ -138,6 +153,7 @@ export class NPCManager {
 
       this.rings.push({
         mesh,
+        color,
         x: sp.x,
         y: sp.y + yOff,
         z: sp.z,
@@ -199,21 +215,29 @@ export class NPCManager {
     }
   }
 
-  update(dt, player, onPlayerHit, onRingCollect, onEvent) {
+  update(dt, player, onPlayerHit, onRingCollect, onEvent, onRepair = null) {
     // Combo decay
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.combo = 0;
     }
 
-    // Sky Rings + Combos + Infinite Waves
+    // Sky Rings + Combos + Infinite Waves + Nearest Ring Beacon
+    let nearestRing = null;
+    let nearestDist = Infinity;
     for (const r of this.rings) {
       if (r.collected) continue;
       r.phase += dt * 1.9;
       r.mesh.rotation.y += dt * 1.25;
       r.mesh.position.y = r.y + Math.sin(r.phase) * 1.1;
 
-      if (player.pos.distanceTo(r.mesh.position) < 8.8) {
+      const dist = player.pos.distanceTo(r.mesh.position);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestRing = r;
+      }
+
+      if (dist < 8.8) {
         r.collected = true;
         r.mesh.visible = false;
         this.ringsCollected += 1;
@@ -222,7 +246,7 @@ export class NPCManager {
         const reward = r.val * Math.min(4, this.combo);
         player.cash += reward;
         if (player.vehicle) player.vehicle.boost = 100;
-        if (onRingCollect) onRingCollect(this.combo);
+        if (onRingCollect) onRingCollect(this.combo, r.mesh.position.clone(), r.color);
         if (onEvent) {
           onEvent(
             this.combo > 1 ? `SKY RING • ×${this.combo} COMBO` : 'SKY RING CLEARED',
@@ -230,6 +254,15 @@ export class NPCManager {
           );
         }
       }
+    }
+
+    if (nearestRing) {
+      this.ringBeacon.visible = true;
+      this.ringBeacon.position.set(nearestRing.x, Math.max(0, nearestRing.y - 45), nearestRing.z);
+      this.ringBeacon.material.color.setHex(nearestRing.color);
+      this.ringBeacon.material.opacity = 0.12 + 0.06 * Math.sin(performance.now() * 0.004);
+    } else {
+      this.ringBeacon.visible = false;
     }
 
     if (this.rings.length > 0 && this.ringsCollected >= this.rings.length) {
@@ -254,6 +287,7 @@ export class NPCManager {
         if (player.vehicle) player.vehicle.boost = 100;
         rp.cooldown = 25;
         rp.mesh.visible = false;
+        if (onRepair) onRepair(rp.mesh.position.clone());
         if (onEvent) onEvent('REPAIR & ARMOR', '+100%');
       }
     }
@@ -325,7 +359,10 @@ export class NPCManager {
 
       this.heli.mainRotor.rotation.y += dt * 26;
       this.heli.tailRotor.rotation.x += dt * 32;
-      this.heli.searchSpot.target.position.set(0, -(hy - player.pos.y), 18);
+      const localTarget = this.heli.group.worldToLocal(player.pos.clone());
+      this.heli.searchSpot.target.position.copy(localTarget);
+      this.heli.cone.lookAt(player.pos);
+      this.heli.cone.rotateX(-Math.PI * 0.5);
 
       this.heli.fireCooldown -= dt;
       if (this.heli.fireCooldown <= 0 && !player.dead) {

@@ -18,6 +18,7 @@
   <div id="canvas-wrap"></div>
   <div id="damage-vignette"></div>
   <div id="crosshair" class="hidden"><span></span></div>
+  <div id="lock-reticle" class="hidden"><span id="lock-label">LOCK</span></div>
 
   <div id="hud" class="hidden">
     <!-- Top Center Event Toast -->
@@ -41,10 +42,12 @@
         <div id="weapon-ammo">30 <span>/ 150</span></div>
       </div>
       <div id="badges-row">
+        <div class="mini-badge"><kbd>B</kbd> <span id="car-badge-text">CAR</span></div>
         <div class="mini-badge"><kbd>V</kbd> <span id="cam-mode-text">3RD</span></div>
         <div class="mini-badge"><kbd>T</kbd> <span id="time-mode-text">DUSK</span></div>
         <div class="mini-badge"><kbd>N</kbd> <span id="rain-mode-text">RAIN</span></div>
         <div class="mini-badge"><kbd>M</kbd> <span id="mute-mode-text">SFX</span></div>
+        <div class="mini-badge"><kbd>H</kbd> HELP</div>
       </div>
     </div>
 
@@ -91,16 +94,41 @@
       <h1 class="start-logo">SCHENGHEN</h1>
       <p class="start-sub">Skyscrapers &bull; Wet Highway &bull; Animated TVs &bull; Coastal Pier</p>
       <button id="play-btn" type="button">PLAY</button>
+      <div class="best-stats-row" id="start-best-stats"></div>
       <div class="start-keys">
         <span><kbd>WASD</kbd> Move / Fly</span>
-        <span><kbd>SPACE / C</kbd> Ascend / Descend</span>
+        <span><kbd>SPACE / C</kbd> Ascend / Glide / Down</span>
         <span><kbd>SHIFT</kbd> Afterburner Boost</span>
         <span><kbd>G</kbd> Hover Mode</span>
-        <span><kbd>LMB</kbd> Fire / Plasma</span>
+        <span><kbd>B</kbd> Switch Car</span>
+        <span><kbd>LMB</kbd> Fire / Lock-On Plasma</span>
         <span><kbd>T</kbd> Time</span>
         <span><kbd>N</kbd> Rain</span>
+        <span><kbd>H</kbd> Help</span>
         <span><kbd>F / E</kbd> Enter / Exit Car</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Help / Controls Modal (H key) -->
+  <div id="help-modal" class="hidden">
+    <div class="help-card">
+      <div class="help-title">CONTROLS &amp; SYSTEMS</div>
+      <div class="help-grid">
+        <div><kbd>WASD / Arrows</kbd> Drive, fly, or walk</div>
+        <div><kbd>G</kbd> Toggle hover / flight mode</div>
+        <div><kbd>SPACE / C</kbd> Climb / descend (or jetpack glide on foot)</div>
+        <div><kbd>SHIFT</kbd> Afterburner boost / sprint</div>
+        <div><kbd>LMB</kbd> Fire auto-lock plasma / weapon</div>
+        <div><kbd>RMB</kbd> ADS zoom (on foot)</div>
+        <div><kbd>B</kbd> Cycle car (Deluxo / Spinner / Obsidian)</div>
+        <div><kbd>F / E</kbd> Enter or exit nearest vehicle</div>
+        <div><kbd>1 / 2 / 3</kbd> Switch weapon &bull; <kbd>R</kbd> Reload</div>
+        <div><kbd>V</kbd> 1st / 3rd person &bull; <kbd>T</kbd> Time of day</div>
+        <div><kbd>N</kbd> Rain toggle &bull; <kbd>M</kbd> Mute SFX</div>
+        <div><kbd>H</kbd> Toggle this controls overlay</div>
+      </div>
+      <div class="help-foot">Press <kbd>H</kbd> to close</div>
     </div>
   </div>
 
@@ -108,6 +136,7 @@
   <div id="wasted-overlay" class="hidden">
     <div class="wasted-banner">
       <div class="wasted-title">WASTED</div>
+      <div class="best-stats-row" id="wasted-best-stats"></div>
       <button id="respawn-btn" type="button">RESPAWN</button>
     </div>
   </div>

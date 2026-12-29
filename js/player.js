@@ -431,12 +431,19 @@ export class PlayerController {
     }
 
     // Walk on streets, hills, skybridge, AND skyscraper rooftops!
+    // Hold Space while airborne for slow-fall jetpack glide
     const groundY = Math.max(0.24, getSurfaceHeight(this.mesh.position.x, this.mesh.position.z, this.mesh.position.y, 2.2));
     if (keys.has('Space') && this.grounded) {
-      this.velY = 8.6;
+      this.velY = 9.0;
       this.grounded = false;
+    } else if (keys.has('Space') && !this.grounded && this.velY < 2.2) {
+      this.velY = Math.min(2.2, this.velY + 34 * dt);
+      if (Math.random() < dt * 24) {
+        this.spawnSpark(this.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), 0x24e6ff);
+      }
+    } else {
+      this.velY -= 24 * dt;
     }
-    this.velY -= 24 * dt;
     this.mesh.position.y += this.velY * dt;
     if (this.mesh.position.y <= groundY) {
       this.mesh.position.y = groundY;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { CROSS_ZS, HIGHWAY_X, buildWorld } from './world.js';
+import { CROSS_ZS, HIGHWAY_X, buildWorld, resolveCircleAABB } from './world.js';
 import { PlayerController } from './player.js';
 import { VehicleManager } from './vehicles.js';
 import { NPCManager } from './npcs.js';
@@ -235,6 +235,11 @@ const startOverlay = document.getElementById('start-overlay');
 const wastedOverlay = document.getElementById('wasted-overlay');
 const hudEl = document.getElementById('hud');
 const crosshairEl = document.getElementById('crosshair');
+const lockReticleEl = document.getElementById('lock-reticle');
+const lockLabelEl = document.getElementById('lock-label');
+const helpModalEl = document.getElementById('help-modal');
+const startBestEl = document.getElementById('start-best-stats');
+const wastedBestEl = document.getElementById('wasted-best-stats');
 const damageVigEl = document.getElementById('damage-vignette');
 const eventToastEl = document.getElementById('event-toast');
 const eventTitleEl = document.getElementById('event-title');
@@ -270,9 +275,63 @@ let mouseDown = false;
 let ads = false;
 let pointerLocked = false;
 let rainOn = true;
+let helpOpen = false;
 let damageTimer = 0;
 let toastTimer = 0;
 const keys = new Set();
+
+const CAR_ORDER = ['deluxo', 'spinner', 'suv'];
+const STATS_KEY = 'schenghen_best_stats_v1';
+const bestStats = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STATS_KEY) || '{}');
+    return {
+      cash: Number(raw.cash) || 0,
+      wave: Number(raw.wave) || 1,
+      topSpeed: Number(raw.topSpeed) || 0,
+    };
+  } catch {
+    return { cash: 0, wave: 1, topSpeed: 0 };
+  }
+})();
+
+function saveBestStats() {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(bestStats));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function renderBestStats() {
+  const html = `<span>BEST <b>$${bestStats.cash.toLocaleString()}</b></span><span>WAVE <b>${bestStats.wave}</b></span><span>TOP <b>${bestStats.topSpeed} MPH</b></span>`;
+  if (startBestEl) startBestEl.innerHTML = html;
+  if (wastedBestEl) wastedBestEl.innerHTML = html;
+}
+renderBestStats();
+
+function updateBestStats() {
+  let dirty = false;
+  if (player.cash > bestStats.cash) {
+    bestStats.cash = player.cash;
+    dirty = true;
+  }
+  if (npcs.wave > bestStats.wave) {
+    bestStats.wave = npcs.wave;
+    dirty = true;
+  }
+  if (player.vehicle) {
+    const mph = Math.round(player.vehicle.speed * 2.5);
+    if (mph > bestStats.topSpeed) {
+      bestStats.topSpeed = mph;
+      dirty = true;
+    }
+  }
+  if (dirty) {
+    saveBestStats();
+    renderBestStats();
+  }
+}
 
 function showEvent(title, value) {
   eventTitleEl.textContent = title;
@@ -343,6 +402,16 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && !e.repeat && player.vehicle) {
     player.vehicle.flying = !player.vehicle.flying;
   }
+  if (e.code === 'KeyB' && !e.repeat && player.vehicle) {
+    const curIdx = CAR_ORDER.indexOf(player.vehicle.type);
+    const nextType = CAR_ORDER[(curIdx + 1) % CAR_ORDER.length];
+    player.vehicle = vehicles.switchCarType(player.vehicle, nextType);
+    showEvent('VEHICLE SWITCH', player.vehicle.name);
+  }
+  if (e.code === 'KeyH' && !e.repeat) {
+    helpOpen = !helpOpen;
+    helpModalEl.classList.toggle('hidden', !helpOpen);
+  }
 
   if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
     if (player.vehicle) {
@@ -353,6 +422,7 @@ window.addEventListener('keydown', (e) => {
         car.group.position.y + 0.15,
         car.group.position.z - Math.sin(car.yaw) * 2.8
       );
+      resolveCircleAABB(player.mesh.position, 0.55, player.mesh.position.y);
       player.mesh.visible = true;
     } else {
       const near = vehicles.findNearest(player.pos, 6.5);
@@ -402,6 +472,23 @@ function updateHUD(dt) {
   crosshairEl.classList.toggle('hidden', !started || Boolean(player.vehicle) || player.dead);
   crosshairEl.classList.toggle('ads', ads);
   crosshairEl.classList.toggle('kick', player.recoilKick > 0.014);
+
+  // Project soft lock-on target 3D position to 2D HUD reticle
+  if (player.vehicle && vehicles.lockedTarget && !player.dead) {
+    const projected = vehicles.lockedTarget.pos.clone().project(camera);
+    if (projected.z > -1 && projected.z < 1) {
+      const lx = (projected.x * 0.5 + 0.5) * window.innerWidth;
+      const ly = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+      lockReticleEl.style.left = `${lx}px`;
+      lockReticleEl.style.top = `${ly}px`;
+      lockLabelEl.textContent = `${vehicles.lockedTarget.kind} ${Math.round(vehicles.lockedTarget.dist)}M`;
+      lockReticleEl.classList.remove('hidden');
+    } else {
+      lockReticleEl.classList.add('hidden');
+    }
+  } else {
+    lockReticleEl.classList.add('hidden');
+  }
 
   if (toastTimer > 0) {
     toastTimer -= dt;
@@ -565,9 +652,17 @@ function animate(now) {
           wastedOverlay.classList.remove('hidden');
         }
       },
-      (combo) => audio.playRing(combo),
-      showEvent
+      (combo, pos, color) => {
+        audio.playRing(combo);
+        if (pos) vehicles.spawnBurst(pos, color || 0x24e6ff, 22, 24);
+      },
+      showEvent,
+      (pos) => {
+        if (pos) vehicles.spawnBurst(pos, 0x38ff8c, 16, 16);
+      }
     );
+
+    updateBestStats();
 
     audio.updateLoops(
       player.vehicle ? player.vehicle.speed : 0,

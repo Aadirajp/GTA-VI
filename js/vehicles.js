@@ -207,6 +207,9 @@ export class VehicleManager {
     this.vehicles = [];
     this.bolts = []; // Fired car plasma cannon projectiles
     this.particles = []; // Sparks / explosions / boost puffs
+    this.contrails = []; // Fading neon light trails behind flying cars
+    this.contrailTimer = 0;
+    this.lockedTarget = null; // Soft lock-on target for HUD reticle & plasma auto-elevation
     this.fireCooldown = 0;
     this.shake = 0;
 
@@ -307,6 +310,84 @@ export class VehicleManager {
     }
   }
 
+  spawnContrail(car) {
+    const color = car.boosting ? 0xff2ea6 : car.spec.thrusterColor || 0x24e6ff;
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: car.boosting ? 0.85 : 0.55 });
+    const geo = new THREE.BoxGeometry(0.16, 0.12, 1.35);
+    const fx = Math.sin(car.yaw);
+    const fz = Math.cos(car.yaw);
+    const rx = fz;
+    const rz = -fx;
+    const back = -car.spec.l * 0.5 - 0.35;
+    for (const side of [-car.spec.w * 0.42, car.spec.w * 0.42]) {
+      const m = new THREE.Mesh(geo, mat.clone());
+      m.position.set(
+        car.group.position.x + fx * back + rx * side,
+        car.group.position.y + 0.52 + car.spec.h * 0.48,
+        car.group.position.z + fz * back + rz * side
+      );
+      m.rotation.y = car.yaw;
+      this.scene.add(m);
+      this.contrails.push({ mesh: m, life: 0.42, maxLife: 0.42 });
+    }
+  }
+
+  switchCarType(car, nextType) {
+    if (!car || !SPECS[nextType] || car.type === nextType) return car;
+    const pos = car.group.position.clone();
+    const { yaw, vx, vy, vz, flying, boost } = car;
+    const wasHost = this.spotHost === car;
+    if (wasHost) {
+      car.bodyTilt.remove(this.playerSpot, this.playerSpot.target);
+      this.spotHost = null;
+    }
+    this.scene.remove(car.group);
+    const idx = this.vehicles.indexOf(car);
+    if (idx !== -1) this.vehicles.splice(idx, 1);
+
+    const next = this.spawnCar(nextType, pos.x, pos.y, pos.z, yaw, { flying });
+    next.vx = vx;
+    next.vy = vy;
+    next.vz = vz;
+    next.boost = boost;
+    next.speed = Math.hypot(vx, vy, vz);
+    this.spawnBurst(pos.clone().add(new THREE.Vector3(0, 1, 0)), next.spec.thrusterColor, 18, 16);
+    return next;
+  }
+
+  updateLockTarget(car, npcs) {
+    this.lockedTarget = null;
+    if (!car) return;
+    const fwd = new THREE.Vector3(Math.sin(car.yaw), 0, Math.cos(car.yaw));
+    let bestScore = Infinity;
+
+    const consider = (pos, kind) => {
+      const to = pos.clone().sub(car.group.position);
+      const dist = to.length();
+      if (dist < 4 || dist > 135) return;
+      const flat = new THREE.Vector3(to.x, 0, to.z);
+      if (flat.lengthSq() < 0.01) return;
+      flat.normalize();
+      const dot = fwd.dot(flat);
+      if (dot < 0.72) return; // ~44 deg forward cone
+      const score = dist * (1.35 - dot * 0.6);
+      if (score < bestScore) {
+        bestScore = score;
+        this.lockedTarget = { pos: pos.clone(), kind, dist };
+      }
+    };
+
+    for (const v of this.vehicles) {
+      if (v.isPolice && v.isChasing) consider(v.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)), 'INTERCEPTOR');
+    }
+    if (npcs && npcs.drones) {
+      for (const d of npcs.drones) consider(d.group.position, 'DRONE');
+    }
+    if (npcs && npcs.heli && npcs.heli.active) {
+      consider(npcs.heli.group.position, 'HELI');
+    }
+  }
+
   firePlasma(car, audio) {
     if (!car || this.fireCooldown > 0) return;
     this.fireCooldown = 0.16;
@@ -327,12 +408,23 @@ export class VehicleManager {
         .addScaledVector(right, side)
         .add(new THREE.Vector3(0, 1.0, 0));
       mesh.position.copy(start);
-      mesh.rotation.y = car.yaw;
+
+      let vel;
+      if (this.lockedTarget) {
+        const aimDir = this.lockedTarget.pos.clone().sub(start).normalize();
+        vel = aimDir.multiplyScalar(155);
+        mesh.lookAt(start.clone().add(vel));
+      } else {
+        const aimDir = new THREE.Vector3(dir.x, Math.max(-0.25, Math.min(0.25, car.vy * 0.012)), dir.z).normalize();
+        vel = aimDir.multiplyScalar(148);
+        mesh.rotation.y = car.yaw;
+      }
+
       this.scene.add(mesh);
       this.bolts.push({
         mesh,
-        vel: dir.clone().multiplyScalar(145).add(new THREE.Vector3(0, car.vy * 0.5, 0)),
-        life: 1.1,
+        vel,
+        life: 1.15,
       });
     }
     this.shake = Math.max(this.shake, 0.16);
@@ -438,6 +530,20 @@ export class VehicleManager {
         this.particles.splice(i, 1);
       }
     }
+
+    // Update fading neon wingtip contrails
+    for (let i = this.contrails.length - 1; i >= 0; i--) {
+      const c = this.contrails[i];
+      c.life -= dt;
+      const ratio = Math.max(0, c.life / c.maxLife);
+      c.mesh.material.opacity = ratio * 0.65;
+      c.mesh.scale.set(ratio, ratio, 1);
+      if (c.life <= 0) {
+        this.scene.remove(c.mesh);
+        c.mesh.material.dispose();
+        this.contrails.splice(i, 1);
+      }
+    }
   }
 
   update(dt, keys, player, camera, mouseDown = false, audio = null, npcs = null, onEvent = null) {
@@ -452,10 +558,18 @@ export class VehicleManager {
       player.vehicle.bodyTilt.add(this.playerSpot, this.playerSpot.target);
     }
 
-    // Plasma cannons while driving/flying
+    // Soft lock-on targeting & plasma cannons while driving/flying
+    this.updateLockTarget(player.vehicle, npcs);
     if (player.vehicle && mouseDown) {
       this.firePlasma(player.vehicle, audio);
       if (npcs) npcs.addWanted(0.06);
+    }
+
+    // Contrails behind flying player car
+    this.contrailTimer -= dt;
+    if (player.vehicle && player.vehicle.flying && (player.vehicle.speed > 14 || player.vehicle.boosting) && this.contrailTimer <= 0) {
+      this.spawnContrail(player.vehicle);
+      this.contrailTimer = player.vehicle.boosting ? 0.032 : 0.055;
     }
 
     this.updateProjectiles(dt, npcs, (kind, bonus) => {
@@ -634,20 +748,57 @@ export class VehicleManager {
       }
     }
 
-    // Dynamic chase camera with subtle shake & boost FOV surge
+    // Vehicle-to-vehicle bump separation + sparks
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const a = this.vehicles[i];
+      for (let j = i + 1; j < this.vehicles.length; j++) {
+        const b = this.vehicles[j];
+        const dy = Math.abs(a.group.position.y - b.group.position.y);
+        if (dy > 2.4) continue;
+        const dx = b.group.position.x - a.group.position.x;
+        const dz = b.group.position.z - a.group.position.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = a.radius + b.radius;
+        if (dist > 0.001 && dist < minDist) {
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const push = (minDist - dist) * 0.5;
+          a.group.position.x -= nx * push;
+          a.group.position.z -= nz * push;
+          b.group.position.x += nx * push;
+          b.group.position.z += nz * push;
+          const rel = Math.hypot(a.vx - b.vx, a.vz - b.vz);
+          if (rel > 8) {
+            const impulse = Math.min(18, rel * 0.35);
+            a.vx -= nx * impulse;
+            a.vz -= nz * impulse;
+            b.vx += nx * impulse;
+            b.vz += nz * impulse;
+            if (a === player.vehicle || b === player.vehicle) {
+              this.shake = Math.max(this.shake, 0.24);
+              const mid = a.group.position.clone().lerp(b.group.position, 0.5).add(new THREE.Vector3(0, 1.0, 0));
+              this.spawnBurst(mid, 0xffc857, 6, 12);
+            }
+          }
+        }
+      }
+    }
+
+    // Dynamic chase camera with subtle shake, climb pitch tracking & boost FOV surge
     if (player.vehicle) {
       const pv = player.vehicle;
       const dist = (pv.flying ? 12.6 : 10.8) + Math.min(4.8, pv.speed * 0.06);
       const sx = (Math.random() - 0.5) * this.shake;
       const sy = (Math.random() - 0.5) * this.shake;
+      const climbOffset = pv.flying ? Math.max(-2.6, Math.min(2.6, -pv.vy * 0.11)) : 0;
       const camPos = new THREE.Vector3(
         pv.group.position.x - Math.sin(pv.yaw) * dist + sx,
-        pv.group.position.y + (pv.flying ? 4.8 : 4.2) + Math.min(1.5, pv.speed * 0.02) + sy,
+        pv.group.position.y + (pv.flying ? 4.8 : 4.2) + Math.min(1.5, pv.speed * 0.02) + climbOffset + sy,
         pv.group.position.z - Math.cos(pv.yaw) * dist
       );
       const look = new THREE.Vector3(
         pv.group.position.x + Math.sin(pv.yaw) * 12,
-        pv.group.position.y + 1.4,
+        pv.group.position.y + 1.4 + (pv.flying ? pv.vy * 0.08 : 0),
         pv.group.position.z + Math.cos(pv.yaw) * 12
       );
       camera.position.lerp(camPos, 1 - Math.exp(-8.5 * dt));

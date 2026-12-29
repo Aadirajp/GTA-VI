@@ -353,11 +353,22 @@ export function buildWorld(scene, renderer = null) {
     street.receiveShadow = true;
     scene.add(street);
 
+    // Sidewalks
     for (const sz of [rz - 9.2, rz + 9.2]) {
       const sw = new THREE.Mesh(new THREE.BoxGeometry(202, 0.26, 4.4), swMat);
       sw.position.set(0, 0.12, sz);
       sw.receiveShadow = true;
       scene.add(sw);
+    }
+
+    // Painted white crosswalk stripes across the main wet highway
+    const cwMat = new THREE.MeshBasicMaterial({ color: 0xe6eef7 });
+    for (const zOff of [-8.2, 8.2]) {
+      for (let x = -10.5; x <= 10.5; x += 2.6) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 2.8), cwMat);
+        stripe.position.set(x, 0.04, rz + zOff);
+        scene.add(stripe);
+      }
     }
   }
 
@@ -494,6 +505,25 @@ export function buildWorld(scene, renderer = null) {
       bMesh.position.set(cx + faceSide * (w * 0.5 + 0.6), Math.min(h - 12, 22), cz + dLen * 0.38);
       bMesh.rotation.y = faceSide > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       scene.add(bMesh);
+    }
+
+    // Glowing street-level neon shopfront / arcade awnings facing the highway
+    if (Math.abs(cx) < 42 && !isBrick) {
+      const faceSide = cx < 0 ? 1 : -1;
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.35, dLen * 0.72),
+        new THREE.MeshBasicMaterial({ color: neonCol })
+      );
+      awning.position.set(cx + faceSide * (w * 0.5 + 0.9), 4.6, cz);
+      scene.add(awning);
+
+      const glassFront = new THREE.Mesh(
+        new THREE.PlaneGeometry(dLen * 0.68, 3.8),
+        new THREE.MeshBasicMaterial({ color: seed % 2 === 0 ? 0xffd088 : 0x7de8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      );
+      glassFront.position.set(cx + faceSide * (w * 0.5 + 0.16), 2.3, cz);
+      glassFront.rotation.y = faceSide > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      scene.add(glassFront);
     }
 
     if (h >= 70) {
@@ -635,6 +665,87 @@ export function buildWorld(scene, renderer = null) {
   holoRing.position.set(0, 74, -40);
   scene.add(holoRing);
 
+  // 4 Sweeping Skyward Searchlight Beams from downtown skyline rooftops
+  const searchBeams = [];
+  const beamGeo = new THREE.ConeGeometry(12, 140, 14, 1, true);
+  beamGeo.translate(0, 70, 0);
+  const beamCoords = [
+    [-34, 60, -80, 0x24e6ff],
+    [34, 65, -80, 0xff2ea6],
+    [-34, 60, 80, 0xffb838],
+    [34, 65, 80, 0x24e6ff],
+  ];
+  for (let i = 0; i < beamCoords.length; i++) {
+    const [bx, by, bz, col] = beamCoords[i];
+    const bm = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.085, side: THREE.DoubleSide, depthWrite: false })
+    );
+    bm.position.set(bx, by, bz);
+    scene.add(bm);
+    searchBeams.push({ mesh: bm, phase: i * 1.6 });
+  }
+
+  // Elevated Neon Skyway Guide Chevrons along the central flight corridor
+  const chevMat = new THREE.MeshBasicMaterial({ color: 0x24e6ff, transparent: true, opacity: 0.45 });
+  for (let z = -120; z <= 120; z += 40) {
+    const chev = new THREE.Group();
+    chev.position.set(0, 20, z);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 0.5), chevMat);
+    l.position.set(-1.1, 0, 0);
+    l.rotation.y = 0.55;
+    const r = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 0.5), chevMat);
+    r.position.set(1.1, 0, 0);
+    r.rotation.y = -0.55;
+    chev.add(l, r);
+    scene.add(chev);
+  }
+
+  // Coastal Neon Ferris Wheel landmark beside the East Pier
+  const ferris = new THREE.Group();
+  ferris.position.set(148, 22, 24);
+  const wheelRim = new THREE.Mesh(
+    new THREE.TorusGeometry(16, 0.55, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff2ea6 })
+  );
+  ferris.add(wheelRim);
+  const innerRim = new THREE.Mesh(
+    new THREE.TorusGeometry(10, 0.35, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0x24e6ff })
+  );
+  ferris.add(innerRim);
+  const spokeMat = new THREE.MeshStandardMaterial({ color: 0x2c3244, metalness: 0.7 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 32, 0.32), spokeMat);
+    spoke.rotation.z = a;
+    ferris.add(spoke);
+    const pod = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 1.8, 1.8),
+      new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffb838 : 0x7effa6 })
+    );
+    pod.position.set(Math.cos(a) * 16, Math.sin(a) * 16, 0);
+    ferris.add(pod);
+  }
+  scene.add(ferris);
+  const fSupport = new THREE.Mesh(new THREE.BoxGeometry(1.8, 23, 2.2), spokeMat);
+  fSupport.position.set(148, 10, 24);
+  scene.add(fSupport);
+
+  // Distant horizon skyline silhouette ring (gives massive metropolis depth!)
+  const silMat = new THREE.MeshBasicMaterial({ color: 0x0d1020 });
+  for (let i = 0; i < 42; i++) {
+    const ang = (i / 42) * Math.PI * 2;
+    // Leave open ocean vista east
+    if (Math.cos(ang) > 0.65) continue;
+    const dist = 315 + (i % 4) * 28;
+    const sh = 42 + ((i * 29) % 92);
+    const sw = 18 + (i % 3) * 10;
+    const sil = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sw), silMat);
+    sil.position.set(Math.cos(ang) * dist, sh * 0.5 - 4, Math.sin(ang) * dist);
+    scene.add(sil);
+  }
+
   const rain = buildRainSystem(scene);
 
   // Time-of-day presets (toggle with T)
@@ -666,6 +777,12 @@ export function buildWorld(scene, renderer = null) {
     stars.position.copy(targetPos);
     holoRing.rotation.y += dt * 0.45;
     holoRing.rotation.x = Math.sin(time * 0.5) * 0.25;
+    ferris.rotation.z += dt * 0.22;
+
+    for (const sb of searchBeams) {
+      sb.mesh.rotation.z = Math.sin(time * 0.4 + sb.phase) * 0.34;
+      sb.mesh.rotation.x = Math.cos(time * 0.32 + sb.phase) * 0.28;
+    }
 
     for (let i = 0; i < oPos.count; i++) {
       oPos.setY(
