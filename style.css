@@ -1,13 +1,13 @@
 :root {
-  --pink: #ff2ea6;
-  --pink-soft: #ff7ac6;
-  --cyan: #24e6ff;
-  --orange: #ff8f3a;
-  --amber: #ffd15c;
-  --panel: rgba(14, 10, 26, 0.72);
-  --border: rgba(255, 255, 255, 0.16);
-  --text: #fff7fc;
-  --muted: rgba(255, 247, 252, 0.68);
+  --bg: #07080e;
+  --glass: rgba(10, 12, 18, 0.72);
+  --border: rgba(255, 255, 255, 0.14);
+  --green: #38c958;
+  --blue: #2f9dff;
+  --amber: #ffb838;
+  --red: #ff3355;
+  --text: #f3f6fb;
+  --muted: rgba(243, 246, 251, 0.62);
 }
 
 * {
@@ -21,9 +21,9 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #140b24;
+  background: var(--bg);
   color: var(--text);
-  font-family: "Trebuchet MS", "Segoe UI", Impact, system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -35,6 +35,11 @@ body {
   width: 100vw;
   height: 100vh;
   display: block;
+  transition: filter 0.65s ease;
+}
+
+body.wasted #canvas-wrap canvas {
+  filter: grayscale(0.95) contrast(1.18) brightness(0.62);
 }
 
 .hidden {
@@ -47,198 +52,205 @@ body {
   inset: 0;
   pointer-events: none;
   z-index: 10;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.3s ease;
 }
 
-/* Crosshair */
-#crosshair {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: 8px;
-  height: 8px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 10px var(--cyan);
-  z-index: 12;
-  pointer-events: none;
-  transition: transform 0.08s ease, opacity 0.15s ease;
-}
-
-#crosshair.kick {
-  transform: translate(-50%, -50%) scale(1.9);
-  background: var(--orange);
-}
-
-#damage-flash {
+#damage-vignette {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 9;
-  background: radial-gradient(circle, transparent 45%, rgba(255, 24, 68, 0.65) 100%);
+  background: radial-gradient(circle, transparent 48%, rgba(255, 26, 56, 0.65) 100%);
   opacity: 0;
-  transition: opacity 0.16s ease;
+  transition: opacity 0.15s ease;
+}
+
+/* Center crosshair */
+#crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 12;
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+
+#crosshair span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.7), 0 0 8px rgba(255, 255, 255, 0.8);
+}
+
+#crosshair.ads {
+  transform: translate(-50%, -50%) scale(0.72);
+}
+
+#crosshair.kick {
+  transform: translate(-50%, -50%) scale(1.65);
 }
 
 /* Top Right HUD */
 #hud-top-right {
   position: absolute;
-  top: 18px;
-  right: 22px;
-  width: 220px;
+  top: 20px;
+  right: 24px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 7px;
+  gap: 6px;
 }
 
 #wanted-stars {
   display: flex;
   gap: 4px;
-  font-size: 24px;
+  font-size: 23px;
   line-height: 1;
 }
 
 #wanted-stars .star {
   color: rgba(255, 255, 255, 0.16);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
-  transition: color 0.18s ease, text-shadow 0.18s ease, transform 0.18s ease;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  transition: color 0.16s ease, text-shadow 0.16s ease;
 }
 
 #wanted-stars .star.active {
-  color: var(--amber);
-  text-shadow: 0 0 12px rgba(255, 143, 58, 0.9), 0 0 20px rgba(255, 46, 166, 0.45);
-  transform: scale(1.08);
+  color: #f8f9fa;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.85), 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
 #wanted-stars.evading .star.active {
-  animation: evadeFlash 0.65s ease-in-out infinite alternate;
+  animation: wantedBlink 0.6s ease-in-out infinite alternate;
 }
 
-@keyframes evadeFlash {
+@keyframes wantedBlink {
   from {
-    color: var(--amber);
-    opacity: 1;
+    color: var(--red);
+    text-shadow: 0 0 12px rgba(255, 51, 85, 0.9);
   }
   to {
-    color: var(--cyan);
-    opacity: 0.35;
+    color: var(--blue);
+    text-shadow: 0 0 12px rgba(47, 157, 255, 0.9);
   }
 }
 
 #cash-display {
-  font-size: 32px;
-  font-weight: 900;
+  font-size: 30px;
+  font-weight: 800;
   letter-spacing: -0.02em;
-  color: #7effa6;
-  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8), 0 0 18px rgba(126, 255, 166, 0.35);
+  color: #82e894;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
   font-variant-numeric: tabular-nums;
 }
 
-#weapon-box {
+#weapon-panel {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
   gap: 10px;
   padding: 5px 12px;
-  border-radius: 8px;
-  background: var(--panel);
-  border: 1px solid rgba(255, 46, 166, 0.4);
-  backdrop-filter: blur(6px);
+  border-radius: 6px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
 }
 
 #weapon-name {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  color: var(--orange);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--amber);
 }
 
 #weapon-ammo {
   font-size: 18px;
-  font-weight: 900;
-  color: var(--text);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.ammo-sep {
-  color: var(--muted);
+#weapon-ammo span {
+  font-size: 13px;
   font-weight: 600;
+  color: var(--muted);
 }
 
-.stat-bar {
-  position: relative;
-  width: 204px;
-  height: 15px;
-  border-radius: 999px;
-  background: rgba(8, 6, 16, 0.78);
+#cam-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  background: var(--glass);
   border: 1px solid var(--border);
-  overflow: hidden;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  padding: 3px 9px;
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
 }
 
-.stat-fill {
-  height: 100%;
-  width: 100%;
-  border-radius: 999px;
-  transition: width 0.12s linear;
-}
-
-.armor-bar .stat-fill {
-  background: linear-gradient(90deg, #0098d8, var(--cyan));
-  box-shadow: 0 0 12px rgba(36, 230, 255, 0.65);
-}
-
-.health-bar .stat-fill {
-  background: linear-gradient(90deg, #c6196b, var(--pink));
-  box-shadow: 0 0 12px rgba(255, 46, 166, 0.7);
-}
-
-.stat-label {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-
-/* Bottom Left Radar Minimap */
+/* Bottom Left: GTA V Rectangular Radar + Health/Armor underneath */
 #hud-bottom-left {
   position: absolute;
-  bottom: 18px;
+  bottom: 20px;
   left: 22px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
-#radar-ring {
-  width: 188px;
-  height: 188px;
-  border-radius: 50%;
-  padding: 4px;
-  background: linear-gradient(135deg, var(--pink), var(--orange), var(--cyan));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 46, 166, 0.3);
+#radar-box {
+  width: 234px;
+  padding: 3px;
+  background: rgba(10, 12, 18, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
 }
 
 #minimapCanvas {
-  width: 180px;
-  height: 180px;
+  width: 228px;
+  height: 148px;
   display: block;
-  border-radius: 50%;
-  background: #141428;
+  background: #101520;
 }
 
-#mini-controls {
+#bars-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.gta-bar {
+  height: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.gta-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.12s linear;
+}
+
+.health-bar .gta-fill {
+  background: linear-gradient(90deg, #218f3d, var(--green));
+}
+
+.armor-bar .gta-fill {
+  background: linear-gradient(90deg, #1b6dc4, var(--blue));
+}
+
+#mini-hint {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  max-width: 260px;
+  gap: 8px;
+  max-width: 280px;
   font-size: 10px;
   color: var(--muted);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
@@ -247,53 +259,47 @@ body {
 kbd {
   display: inline-block;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   font-family: inherit;
   font-size: 9.5px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text);
 }
 
-/* Bottom Right Vehicle Speed */
-#hud-bottom-right {
+/* Vehicle HUD */
+#vehicle-hud {
   position: absolute;
-  bottom: 22px;
-  right: 22px;
+  bottom: 24px;
+  right: 24px;
   padding: 10px 18px;
-  border-radius: 12px;
-  background: var(--panel);
-  border: 1px solid rgba(36, 230, 255, 0.45);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--amber);
+  border-radius: 4px;
   backdrop-filter: blur(8px);
   text-align: right;
   transition: opacity 0.2s ease;
 }
 
-#car-name {
+#veh-name {
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: var(--cyan);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--amber);
 }
 
-#car-speed {
+#veh-speed {
   font-size: 38px;
   font-weight: 900;
   line-height: 1.05;
-  color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 
-#car-speed small {
+#veh-speed small {
   font-size: 11px;
-  letter-spacing: 0.16em;
-  color: var(--orange);
-}
-
-#drift-hint {
-  margin-top: 2px;
-  font-size: 9.5px;
+  letter-spacing: 0.14em;
   color: var(--muted);
 }
 
@@ -304,12 +310,11 @@ kbd {
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 16px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid rgba(36, 230, 255, 0.5);
+  border-radius: 4px;
+  background: var(--glass);
+  border: 1px solid var(--border);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-weight: 600;
   backdrop-filter: blur(8px);
   transition: opacity 0.2s ease;
 }
@@ -320,68 +325,58 @@ kbd {
 
 #lock-hint {
   top: 20px;
-  border-color: rgba(255, 143, 58, 0.5);
   color: var(--amber);
 }
 
-/* Start & Wasted Overlays */
-#start-overlay,
-#wasted-overlay {
+/* Start Overlay */
+#start-overlay {
   position: fixed;
   inset: 0;
   z-index: 40;
   display: grid;
   place-items: center;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.5s ease;
 }
 
-.overlay-scrim {
+.start-scrim {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 75% 24%, rgba(255, 143, 58, 0.34), transparent 44%),
-    radial-gradient(circle at 22% 72%, rgba(255, 46, 166, 0.32), transparent 46%),
-    linear-gradient(180deg, rgba(20, 9, 36, 0.62) 0%, rgba(16, 7, 28, 0.84) 100%);
+    radial-gradient(circle at 75% 22%, rgba(255, 130, 62, 0.22), transparent 46%),
+    radial-gradient(circle at 22% 76%, rgba(120, 60, 220, 0.22), transparent 48%),
+    linear-gradient(180deg, rgba(8, 10, 20, 0.54) 0%, rgba(5, 7, 14, 0.82) 100%);
   backdrop-filter: blur(4px);
 }
 
-.start-card,
-.wasted-card {
+.start-panel {
   position: relative;
   text-align: center;
   padding: 36px 28px;
 }
 
-.eyebrow {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.42em;
-  color: var(--cyan);
-  margin-bottom: 8px;
-}
-
-.logo-title {
-  font-size: clamp(64px, 12vw, 118px);
-  font-weight: 900;
-  line-height: 0.88;
-  letter-spacing: 0.08em;
-  font-style: italic;
-  background: linear-gradient(135deg, #fff5fa 0%, #ff7ec9 35%, var(--pink) 60%, var(--orange) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 12px 30px rgba(255, 46, 166, 0.45));
-}
-
-.logo-title span {
-  letter-spacing: 0.14em;
-}
-
-.tagline {
-  margin-top: 14px;
-  font-size: 12px;
+.start-kicker {
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.36em;
+  color: var(--amber);
+  margin-bottom: 10px;
+}
+
+.start-logo {
+  font-size: clamp(64px, 12vw, 122px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  margin-right: -0.16em;
+  line-height: 0.94;
+  color: #ffffff;
+  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.75), 0 0 28px rgba(255, 140, 66, 0.35);
+}
+
+.start-sub {
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -389,55 +384,61 @@ kbd {
 #play-btn,
 #respawn-btn {
   margin-top: 30px;
-  padding: 15px 54px;
-  border: 0;
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 0.26em;
-  color: #14081f;
-  background: linear-gradient(90deg, var(--cyan), var(--pink-soft), var(--orange));
+  padding: 14px 54px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #0b0d14;
+  background: linear-gradient(90deg, #ffba52, #ffffff);
   cursor: pointer;
-  box-shadow: 0 10px 30px rgba(255, 46, 166, 0.5);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 #play-btn:hover,
 #respawn-btn:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 14px 38px rgba(36, 230, 255, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 38px rgba(255, 186, 82, 0.38);
 }
 
-.controls-grid {
+.start-keys {
   margin-top: 26px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px 18px;
-  max-width: 620px;
+  gap: 10px 16px;
+  max-width: 640px;
   font-size: 11px;
   color: var(--muted);
 }
 
-.wasted-scrim {
-  position: absolute;
+/* WASTED Overlay */
+#wasted-overlay {
+  position: fixed;
   inset: 0;
-  background: rgba(18, 4, 14, 0.72);
-  backdrop-filter: blur(5px);
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 10, 0.42);
+  transition: opacity 0.45s ease;
 }
 
-.wasted-text {
-  font-size: clamp(64px, 11vw, 112px);
+.wasted-banner {
+  width: 100%;
+  padding: 36px 20px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.72);
+  border-top: 1px solid rgba(255, 51, 85, 0.4);
+  border-bottom: 1px solid rgba(255, 51, 85, 0.4);
+}
+
+.wasted-title {
+  font-size: clamp(64px, 12vw, 118px);
   font-weight: 900;
-  letter-spacing: 0.14em;
-  color: var(--pink);
-  text-shadow: 0 0 34px rgba(255, 46, 166, 0.85), 0 6px 20px rgba(0, 0, 0, 0.9);
-}
-
-.wasted-sub {
-  margin-top: 6px;
-  font-size: 13px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--cyan);
+  letter-spacing: 0.18em;
+  margin-right: -0.18em;
+  color: var(--red);
+  text-shadow: 0 0 36px rgba(255, 51, 85, 0.75);
 }

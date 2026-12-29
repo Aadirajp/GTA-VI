@@ -3,94 +3,93 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VICE CITY 3D — Open World Action</title>
+  <title>LEONIDA — Cinematic 3D Open World</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.164.1/build/three.module.js"
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
       }
     }
   </script>
 </head>
 <body>
   <div id="canvas-wrap"></div>
-
-  <div id="crosshair" class="hidden"></div>
-  <div id="damage-flash"></div>
+  <div id="damage-vignette"></div>
+  <div id="crosshair" class="hidden"><span></span></div>
 
   <div id="hud" class="hidden">
+    <!-- Top Right: Wanted, Cash, Weapon, Camera Mode -->
     <div id="hud-top-right">
       <div id="wanted-stars" aria-label="Wanted level">
-        <span class="star" data-idx="1">★</span>
-        <span class="star" data-idx="2">★</span>
-        <span class="star" data-idx="3">★</span>
-        <span class="star" data-idx="4">★</span>
-        <span class="star" data-idx="5">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
       </div>
       <div id="cash-display">$0</div>
-      <div id="weapon-box">
-        <div id="weapon-name">PISTOL</div>
-        <div id="weapon-ammo">12 <span class="ammo-sep">/</span> 84</div>
+      <div id="weapon-panel">
+        <div id="weapon-name">CARBINE RIFLE</div>
+        <div id="weapon-ammo">30 <span>/ 150</span></div>
       </div>
-      <div class="stat-bar armor-bar" title="Armor">
-        <div id="armor-fill" class="stat-fill"></div>
-        <span class="stat-label">ARMOR</span>
-      </div>
-      <div class="stat-bar health-bar" title="Health">
-        <div id="health-fill" class="stat-fill"></div>
-        <span class="stat-label">HEALTH</span>
-      </div>
+      <div id="cam-badge"><kbd>V</kbd> <span id="cam-mode-text">3RD PERSON</span></div>
     </div>
 
+    <!-- Bottom Left: GTA V Rectangular Radar + Health & Armor underneath -->
     <div id="hud-bottom-left">
-      <div id="radar-ring">
-        <canvas id="minimapCanvas" width="180" height="180"></canvas>
+      <div id="radar-box">
+        <canvas id="minimapCanvas" width="228" height="148"></canvas>
+        <div id="bars-row">
+          <div class="gta-bar health-bar"><div id="health-fill" class="gta-fill"></div></div>
+          <div class="gta-bar armor-bar"><div id="armor-fill" class="gta-fill"></div></div>
+        </div>
       </div>
-      <div id="mini-controls">
+      <div id="mini-hint">
         <span><kbd>WASD</kbd> Move</span>
-        <span><kbd>MOUSE</kbd> Aim</span>
-        <span><kbd>LMB</kbd> Fire</span>
+        <span><kbd>V</kbd> Cam</span>
+        <span><kbd>RMB</kbd> ADS</span>
         <span><kbd>1-3</kbd> Guns</span>
         <span><kbd>R</kbd> Reload</span>
-        <span><kbd>E/F</kbd> Car</span>
+        <span><kbd>F/E</kbd> Car</span>
       </div>
     </div>
 
-    <div id="hud-bottom-right" class="hidden">
-      <div id="car-name">SPORTS COUPE</div>
-      <div id="car-speed"><span id="speed-num">0</span> <small>MPH</small></div>
-      <div id="drift-hint"><kbd>SPACE</kbd> Handbrake</div>
+    <!-- Bottom Right: Vehicle Speedometer -->
+    <div id="vehicle-hud" class="hidden">
+      <div id="veh-name">MUSCLE GT</div>
+      <div id="veh-speed"><span id="speed-num">0</span> <small>MPH</small></div>
     </div>
 
     <div id="action-prompt" class="hidden">Press <kbd>F</kbd> to enter vehicle</div>
-    <div id="lock-hint" class="hidden">Click screen to lock aim</div>
+    <div id="lock-hint" class="hidden">Click viewport to lock aim</div>
   </div>
 
+  <!-- Minimal Start Screen -->
   <div id="start-overlay">
-    <div class="overlay-scrim"></div>
-    <div class="start-card">
-      <div class="eyebrow">OCEAN BEACH &bull; 1986</div>
-      <h1 class="logo-title">VICE<br /><span>CITY</span></h1>
-      <p class="tagline">3D Open-World Action &bull; Free Roam &bull; Neon Nights</p>
+    <div class="start-scrim"></div>
+    <div class="start-panel">
+      <div class="start-kicker">THREE.JS &bull; BLOOM &bull; NIGHT &amp; DUSK</div>
+      <h1 class="start-logo">LEONIDA</h1>
+      <p class="start-sub">Downtown Highway &bull; Hills &bull; Coastline</p>
       <button id="play-btn" type="button">PLAY</button>
-      <div class="controls-grid">
+      <div class="start-keys">
         <span><kbd>WASD</kbd> Move / Drive</span>
         <span><kbd>SHIFT</kbd> Sprint</span>
         <span><kbd>SPACE</kbd> Jump / Drift</span>
-        <span><kbd>LMB</kbd> Shoot</span>
-        <span><kbd>1 / 2 / 3</kbd> Weapons</span>
-        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>LMB</kbd> Fire</span>
+        <span><kbd>RMB</kbd> Aim</span>
+        <span><kbd>V</kbd> 1st / 3rd Person</span>
         <span><kbd>F / E</kbd> Enter / Exit Car</span>
       </div>
     </div>
   </div>
 
+  <!-- WASTED Overlay -->
   <div id="wasted-overlay" class="hidden">
-    <div class="wasted-scrim"></div>
-    <div class="wasted-card">
-      <div class="wasted-text">WASTED</div>
-      <p class="wasted-sub">Ocean Beach Medical Center</p>
+    <div class="wasted-banner">
+      <div class="wasted-title">WASTED</div>
       <button id="respawn-btn" type="button">RESPAWN</button>
     </div>
   </div>
