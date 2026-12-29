@@ -252,6 +252,7 @@ const weaponAmmoEl = document.getElementById('weapon-ammo');
 const healthFillEl = document.getElementById('health-fill');
 const armorFillEl = document.getElementById('armor-fill');
 const camModeTextEl = document.getElementById('cam-mode-text');
+const carBadgeTextEl = document.getElementById('car-badge-text');
 const timeModeTextEl = document.getElementById('time-mode-text');
 const rainModeTextEl = document.getElementById('rain-mode-text');
 const muteModeTextEl = document.getElementById('mute-mode-text');
@@ -412,6 +413,10 @@ window.addEventListener('keydown', (e) => {
     helpOpen = !helpOpen;
     helpModalEl.classList.toggle('hidden', !helpOpen);
   }
+  if (e.code === 'Escape' && helpOpen) {
+    helpOpen = false;
+    helpModalEl.classList.add('hidden');
+  }
 
   if ((e.code === 'KeyF' || e.code === 'KeyE') && !e.repeat) {
     if (player.vehicle) {
@@ -501,13 +506,16 @@ function updateHUD(dt) {
     vehHudEl.classList.toggle('flying', pv.flying);
     vehModeEl.textContent = pv.boosting ? 'BOOST' : pv.flying ? 'FLY' : 'DRIVE';
     vehNameEl.textContent = pv.name;
+    if (carBadgeTextEl) carBadgeTextEl.textContent = pv.name.split(' ')[0];
     speedNumEl.textContent = Math.round(pv.speed * 2.5);
     altNumEl.textContent = Math.max(0, Math.round(pv.group.position.y * 3.28));
     waveNumEl.textContent = npcs.wave;
-    ringNumEl.textContent = `${npcs.ringsCollected}/${npcs.rings.length}`;
+    const distPart = npcs.nextRingDist > 0 ? ` • ${npcs.nextRingDist}M` : '';
+    ringNumEl.textContent = `${npcs.ringsCollected}/${npcs.rings.length}${distPart}`;
     boostFillEl.style.width = `${pv.boost.toFixed(0)}%`;
     actionPromptEl.classList.add('hidden');
   } else {
+    if (carBadgeTextEl) carBadgeTextEl.textContent = 'CAR';
     vehHudEl.classList.add('hidden');
     const near = vehicles.findNearest(player.pos, 6.5);
     actionPromptEl.classList.toggle('hidden', !near || player.dead);
@@ -611,6 +619,13 @@ function drawMinimap() {
   mctx.stroke();
   mctx.restore();
 }
+
+helpModalEl.addEventListener('click', () => {
+  if (helpOpen) {
+    helpOpen = false;
+    helpModalEl.classList.add('hidden');
+  }
+});
 
 let lastTime = 0;
 function animate(now) {

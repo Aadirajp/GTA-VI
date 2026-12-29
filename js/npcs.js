@@ -99,6 +99,7 @@ export class NPCManager {
     this.drones = [];
     this.ringsCollected = 0;
     this.wave = 1;
+    this.nextRingDist = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.wanted = 0;
@@ -257,11 +258,13 @@ export class NPCManager {
     }
 
     if (nearestRing) {
+      this.nextRingDist = Math.round(nearestDist);
       this.ringBeacon.visible = true;
       this.ringBeacon.position.set(nearestRing.x, Math.max(0, nearestRing.y - 45), nearestRing.z);
       this.ringBeacon.material.color.setHex(nearestRing.color);
       this.ringBeacon.material.opacity = 0.12 + 0.06 * Math.sin(performance.now() * 0.004);
     } else {
+      this.nextRingDist = 0;
       this.ringBeacon.visible = false;
     }
 

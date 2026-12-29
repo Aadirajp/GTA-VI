@@ -216,6 +216,10 @@ export class VehicleManager {
     // Single dynamic headlight SpotLight that attaches to the player's current car
     this.playerSpot = new THREE.SpotLight(0xfff0cc, 72, 82, 0.54, 0.55, 1.3);
     this.spotHost = null;
+    // Soft neon underglow light that lights up wet asphalt & rooftops underneath the player's car
+    this.underGlow = new THREE.PointLight(0x24e6ff, 0, 18, 1.5);
+    this.driftTimer = 0;
+    this.driftScore = 0;
 
     this.spawnInitial();
   }
@@ -550,12 +554,17 @@ export class VehicleManager {
     if (this.fireCooldown > 0) this.fireCooldown -= dt;
     this.shake = Math.max(0, this.shake - dt * 1.6);
 
-    // Move dynamic headlight SpotLight onto player's active car
+    // Move dynamic headlight SpotLight & neon underglow onto player's active car
     if (player.vehicle && this.spotHost !== player.vehicle) {
       this.spotHost = player.vehicle;
       this.playerSpot.position.set(0, 1.25, player.vehicle.spec.l * 0.46);
       this.playerSpot.target.position.set(0, 0.1, player.vehicle.spec.l * 0.5 + 26);
-      player.vehicle.bodyTilt.add(this.playerSpot, this.playerSpot.target);
+      this.underGlow.position.set(0, 0.15, 0);
+      this.underGlow.color.setHex(player.vehicle.spec.thrusterColor || 0x24e6ff);
+      player.vehicle.bodyTilt.add(this.playerSpot, this.playerSpot.target, this.underGlow);
+    }
+    if (player.vehicle) {
+      this.underGlow.intensity = player.vehicle.boosting ? 28 : player.vehicle.flying ? 18 : 8;
     }
 
     // Soft lock-on targeting & plasma cannons while driving/flying
@@ -645,7 +654,23 @@ export class VehicleManager {
       else if (throttle < 0) fVel += throttle * accel * (fVel > 1 ? 1.35 : 0.6) * dt;
       else fVel *= Math.exp(-(v.flying ? 1.1 : 1.9) * dt);
 
-      if (handbrake) fVel *= Math.exp(-3.2 * dt);
+      if (handbrake) {
+        fVel *= Math.exp(-3.2 * dt);
+        if (v === player.vehicle && !v.flying && Math.abs(lVel) > 5 && Math.abs(fVel) > 10) {
+          this.driftTimer += dt;
+          if (Math.random() < dt * 22) {
+            this.spawnBurst(v.group.position.clone().add(new THREE.Vector3(0, 0.35, 0)), 0xffae34, 2, 8);
+          }
+          if (this.driftTimer > 1.25 && onEvent) {
+            const bonus = 150;
+            player.cash += bonus;
+            this.driftTimer = 0;
+            onEvent('STREET DRIFT', `+$${bonus}`);
+          }
+        }
+      } else if (v === player.vehicle) {
+        this.driftTimer = Math.max(0, this.driftTimer - dt * 1.5);
+      }
       fVel = Math.max(-maxSpd * 0.35, Math.min(maxSpd, fVel));
 
       const steerFactor = v.flying

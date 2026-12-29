@@ -609,6 +609,25 @@ export function buildWorld(scene, renderer = null) {
   lhBeacon.position.set(170, 23.5, 0);
   scene.add(lhBeacon);
 
+  // Rotating volumetric lighthouse sweep beam over the East ocean
+  const lhPivot = new THREE.Group();
+  lhPivot.position.set(170, 23.5, 0);
+  const lhBeamGeo = new THREE.ConeGeometry(10, 95, 14, 1, true);
+  lhBeamGeo.rotateX(Math.PI * 0.5);
+  lhBeamGeo.translate(0, 0, 47.5);
+  const lhBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xffe8a6,
+    transparent: true,
+    opacity: 0.14,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const lhBeamA = new THREE.Mesh(lhBeamGeo, lhBeamMat);
+  const lhBeamB = new THREE.Mesh(lhBeamGeo, lhBeamMat);
+  lhBeamB.rotation.y = Math.PI;
+  lhPivot.add(lhBeamA, lhBeamB);
+  scene.add(lhPivot);
+
   // Winding dirt mountain trail + SCHENGHEN hillside sign
   const dirtMat = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.96 });
   for (let z = -125; z <= 125; z += 14) {
@@ -778,6 +797,7 @@ export function buildWorld(scene, renderer = null) {
     holoRing.rotation.y += dt * 0.45;
     holoRing.rotation.x = Math.sin(time * 0.5) * 0.25;
     ferris.rotation.z += dt * 0.22;
+    lhPivot.rotation.y += dt * 0.72;
 
     for (const sb of searchBeams) {
       sb.mesh.rotation.z = Math.sin(time * 0.4 + sb.phase) * 0.34;
