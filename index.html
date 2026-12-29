@@ -3,66 +3,95 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LEONIDA — Open World Driving</title>
+  <title>VICE CITY 3D — Open World Action</title>
   <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <canvas id="gameCanvas"></canvas>
+  <div id="canvas-wrap"></div>
+
+  <div id="crosshair" class="hidden"></div>
+  <div id="damage-flash"></div>
 
   <div id="hud" class="hidden">
-    <div id="top-right">
+    <div id="hud-top-right">
       <div id="wanted-stars" aria-label="Wanted level">
-        <span class="star" data-index="1">★</span>
-        <span class="star" data-index="2">★</span>
-        <span class="star" data-index="3">★</span>
+        <span class="star" data-idx="1">★</span>
+        <span class="star" data-idx="2">★</span>
+        <span class="star" data-idx="3">★</span>
+        <span class="star" data-idx="4">★</span>
+        <span class="star" data-idx="5">★</span>
       </div>
-      <div id="cash-counter">$0</div>
-      <div id="collectible-counter">0 / 15</div>
-      <div id="time-badge">DAY</div>
+      <div id="cash-display">$0</div>
+      <div id="weapon-box">
+        <div id="weapon-name">PISTOL</div>
+        <div id="weapon-ammo">12 <span class="ammo-sep">/</span> 84</div>
+      </div>
+      <div class="stat-bar armor-bar" title="Armor">
+        <div id="armor-fill" class="stat-fill"></div>
+        <span class="stat-label">ARMOR</span>
+      </div>
+      <div class="stat-bar health-bar" title="Health">
+        <div id="health-fill" class="stat-fill"></div>
+        <span class="stat-label">HEALTH</span>
+      </div>
     </div>
 
-    <div id="region-toast">
-      <div id="region-toast-label">REGION</div>
-      <div id="region-toast-name">VICE CITY</div>
-    </div>
-
-    <div id="action-prompt" class="hidden">Press <kbd>E</kbd> to enter vehicle</div>
-
-    <div id="bottom-left">
-      <div id="minimap-frame">
+    <div id="hud-bottom-left">
+      <div id="radar-ring">
         <canvas id="minimapCanvas" width="180" height="180"></canvas>
       </div>
-      <div id="controls-hint">
-        <span><kbd>WASD</kbd> Drive</span>
-        <span><kbd>SPACE</kbd> Drift</span>
-        <span><kbd>E</kbd> Exit/Enter</span>
-        <span><kbd>T</kbd> Time</span>
+      <div id="mini-controls">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>MOUSE</kbd> Aim</span>
+        <span><kbd>LMB</kbd> Fire</span>
+        <span><kbd>1-3</kbd> Guns</span>
+        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>E/F</kbd> Car</span>
       </div>
     </div>
 
-    <div id="bottom-right">
-      <div id="vehicle-tag">ON FOOT</div>
-      <div id="speed-wrap">
-        <span id="speed-value">0</span>
-        <span id="speed-unit">MPH</span>
-      </div>
-      <div id="speed-bar"><div id="speed-fill"></div></div>
+    <div id="hud-bottom-right" class="hidden">
+      <div id="car-name">SPORTS COUPE</div>
+      <div id="car-speed"><span id="speed-num">0</span> <small>MPH</small></div>
+      <div id="drift-hint"><kbd>SPACE</kbd> Handbrake</div>
     </div>
+
+    <div id="action-prompt" class="hidden">Press <kbd>F</kbd> to enter vehicle</div>
+    <div id="lock-hint" class="hidden">Click screen to lock aim</div>
   </div>
 
   <div id="start-overlay">
-    <div class="start-backdrop"></div>
-    <div class="start-content">
-      <div class="start-eyebrow">WELCOME TO</div>
-      <h1 class="start-title">LEONIDA</h1>
-      <p class="start-sub">Vice City &bull; Keys &bull; Grassrivers &bull; Port Gellhorn &bull; Ambrosia &bull; Mount Kalaga</p>
+    <div class="overlay-scrim"></div>
+    <div class="start-card">
+      <div class="eyebrow">OCEAN BEACH &bull; 1986</div>
+      <h1 class="logo-title">VICE<br /><span>CITY</span></h1>
+      <p class="tagline">3D Open-World Action &bull; Free Roam &bull; Neon Nights</p>
       <button id="play-btn" type="button">PLAY</button>
-      <div class="start-keys">
-        <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Move &amp; Drive</span>
-        <span><kbd>SPACE</kbd> Handbrake Drift</span>
-        <span><kbd>E</kbd> Enter / Exit Vehicle</span>
-        <span><kbd>T</kbd> Cycle Time of Day</span>
+      <div class="controls-grid">
+        <span><kbd>WASD</kbd> Move / Drive</span>
+        <span><kbd>SHIFT</kbd> Sprint</span>
+        <span><kbd>SPACE</kbd> Jump / Drift</span>
+        <span><kbd>LMB</kbd> Shoot</span>
+        <span><kbd>1 / 2 / 3</kbd> Weapons</span>
+        <span><kbd>R</kbd> Reload</span>
+        <span><kbd>F / E</kbd> Enter / Exit Car</span>
       </div>
+    </div>
+  </div>
+
+  <div id="wasted-overlay" class="hidden">
+    <div class="wasted-scrim"></div>
+    <div class="wasted-card">
+      <div class="wasted-text">WASTED</div>
+      <p class="wasted-sub">Ocean Beach Medical Center</p>
+      <button id="respawn-btn" type="button">RESPAWN</button>
     </div>
   </div>
 
