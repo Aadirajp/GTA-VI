@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEONIDA — Open World Driving</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="top-right">
+      <div id="wanted-stars" aria-label="Wanted level">
+        <span class="star" data-index="1">★</span>
+        <span class="star" data-index="2">★</span>
+        <span class="star" data-index="3">★</span>
+      </div>
+      <div id="cash-counter">$0</div>
+      <div id="collectible-counter">0 / 15</div>
+      <div id="time-badge">DAY</div>
+    </div>
+
+    <div id="region-toast">
+      <div id="region-toast-label">REGION</div>
+      <div id="region-toast-name">VICE CITY</div>
+    </div>
+
+    <div id="action-prompt" class="hidden">Press <kbd>E</kbd> to enter vehicle</div>
+
+    <div id="bottom-left">
+      <div id="minimap-frame">
+        <canvas id="minimapCanvas" width="180" height="180"></canvas>
+      </div>
+      <div id="controls-hint">
+        <span><kbd>WASD</kbd> Drive</span>
+        <span><kbd>SPACE</kbd> Drift</span>
+        <span><kbd>E</kbd> Exit/Enter</span>
+        <span><kbd>T</kbd> Time</span>
+      </div>
+    </div>
+
+    <div id="bottom-right">
+      <div id="vehicle-tag">ON FOOT</div>
+      <div id="speed-wrap">
+        <span id="speed-value">0</span>
+        <span id="speed-unit">MPH</span>
+      </div>
+      <div id="speed-bar"><div id="speed-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="start-overlay">
+    <div class="start-backdrop"></div>
+    <div class="start-content">
+      <div class="start-eyebrow">WELCOME TO</div>
+      <h1 class="start-title">LEONIDA</h1>
+      <p class="start-sub">Vice City &bull; Keys &bull; Grassrivers &bull; Port Gellhorn &bull; Ambrosia &bull; Mount Kalaga</p>
+      <button id="play-btn" type="button">PLAY</button>
+      <div class="start-keys">
+        <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Move &amp; Drive</span>
+        <span><kbd>SPACE</kbd> Handbrake Drift</span>
+        <span><kbd>E</kbd> Enter / Exit Vehicle</span>
+        <span><kbd>T</kbd> Cycle Time of Day</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
