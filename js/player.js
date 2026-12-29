@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildingMeshes, getTerrainHeight, resolveCircleAABB } from './world.js';
+import { buildingMeshes, getSurfaceHeight, resolveCircleAABB } from './world.js';
 
 export const WEAPONS = [
   {
@@ -426,12 +426,12 @@ export class PlayerController {
     if (moving) {
       move.normalize();
       this.mesh.position.addScaledVector(move, speed * dt);
-      resolveCircleAABB(this.mesh.position, 0.55);
+      resolveCircleAABB(this.mesh.position, 0.55, this.mesh.position.y);
       this.walkCycle += dt * (sprinting ? 14 : 9);
     }
 
-    // Follow terrain slope height smoothly
-    const groundY = Math.max(0.24, getTerrainHeight(this.mesh.position.x, this.mesh.position.z));
+    // Walk on streets, hills, skybridge, AND skyscraper rooftops!
+    const groundY = Math.max(0.24, getSurfaceHeight(this.mesh.position.x, this.mesh.position.z, this.mesh.position.y, 2.2));
     if (keys.has('Space') && this.grounded) {
       this.velY = 8.6;
       this.grounded = false;

@@ -160,7 +160,7 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 
 const audio = new AudioEngine();
-const world = buildWorld(scene);
+const world = buildWorld(scene, renderer);
 const player = new PlayerController(scene, camera, audio);
 const vehicles = new VehicleManager(scene);
 const npcs = new NPCManager(scene);

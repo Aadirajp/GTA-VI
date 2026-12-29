@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight, resolveCircleAABB, roadLanes } from './world.js';
+import { getSurfaceHeight, getTerrainHeight, resolveCircleAABB, roadLanes } from './world.js';
 
 const SPECS = {
   deluxo: {
@@ -417,30 +417,35 @@ export class VehicleManager {
       v.group.position.z += v.vz * dt;
       v.group.position.y += v.vy * dt;
 
-      const groundY = Math.max(0.08, getTerrainHeight(v.group.position.x, v.group.position.z));
+      const surfaceY = Math.max(0.08, getSurfaceHeight(v.group.position.x, v.group.position.z, v.group.position.y, 2.8));
       if (v.flying) {
-        // Gentle hover bob + floor clamp (landing when descending onto ground)
-        if (v.group.position.y < groundY + 0.6 && climb < 0) {
+        // Land cleanly on ANY street, hill, skybridge, OR skyscraper rooftop!
+        if (v.group.position.y < surfaceY + 0.75 && climb < 0) {
           v.flying = false;
-          v.group.position.y = groundY;
+          v.group.position.y = surfaceY;
           v.vy = 0;
         } else {
-          v.group.position.y = Math.max(groundY + 1.2, Math.min(135, v.group.position.y));
+          v.group.position.y = Math.max(surfaceY + 0.9, Math.min(165, v.group.position.y));
         }
       } else {
-        v.group.position.y = groundY;
+        // Smooth gravity fall when driving off a rooftop edge!
+        if (v.group.position.y > surfaceY + 0.15) {
+          v.vy -= 26 * dt;
+          v.group.position.y += v.vy * dt;
+          if (v.group.position.y <= surfaceY) {
+            v.group.position.y = surfaceY;
+            v.vy = 0;
+          }
+        } else {
+          v.group.position.y = surfaceY;
+          v.vy = 0;
+        }
       }
 
-      // Allow flying OVER skyscrapers when high enough!
-      if (v.group.position.y < 36) {
-        if (resolveCircleAABB(v.group.position, v.radius)) {
-          v.vx *= -0.35;
-          v.vz *= -0.35;
-        }
-      } else {
-        // Keep within outer sky bounds
-        v.group.position.x = Math.max(-210, Math.min(230, v.group.position.x));
-        v.group.position.z = Math.max(-215, Math.min(215, v.group.position.z));
+      // Height-aware solid building collision (never clip through tall towers!)
+      if (resolveCircleAABB(v.group.position, v.radius, v.group.position.y)) {
+        v.vx *= -0.35;
+        v.vz *= -0.35;
       }
 
       v.group.rotation.y = v.yaw;

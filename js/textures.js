@@ -242,3 +242,126 @@ export function createHighwaySignTexture(topText, subText) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// 7. Animated giant billboard / TV screen texture for Schenghen City
+export function createAnimatedTV(theme = 'schenghen') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  function draw(time) {
+    const w = 512;
+    const h = 256;
+    if (theme === 'schenghen') {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0d1028');
+      grad.addColorStop(0.55, '#3b124d');
+      grad.addColorStop(1, '#09344a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Animated equalizer bars
+      for (let i = 0; i < 20; i++) {
+        const bh = 24 + Math.abs(Math.sin(time * 3.1 + i * 0.55)) * 74;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(36, 230, 255, 0.45)' : 'rgba(255, 46, 166, 0.45)';
+        ctx.fillRect(16 + i * 24, h - 46 - bh, 16, bh);
+      }
+
+      // Main glowing title
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 52px "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SCHENGHEN CITY', w / 2, 102);
+
+      ctx.fillStyle = '#24e6ff';
+      ctx.font = '700 22px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText('SKYLINE DISTRICT  •  AIRSPACE OPEN', w / 2, 144);
+
+      // Scrolling news ticker bar
+      ctx.fillStyle = '#ff2ea6';
+      ctx.fillRect(0, h - 42, w, 42);
+      ctx.fillStyle = '#fff5fc';
+      ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif';
+      const msg = 'LIVE: WET WEATHER ADVISORY  •  HOVER LANES CLEAR  •  WELCOME TO SCHENGHEN CITY    ';
+      const scroll = ((time * 90) % 720);
+      ctx.textAlign = 'left';
+      ctx.fillText(msg + msg, 12 - scroll, h - 14);
+    } else {
+      // Synthwave / Neo-Tokyo cyber ad screen
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#120829');
+      grad.addColorStop(0.65, '#ff2ea6');
+      grad.addColorStop(1, '#ffae34');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Pulsing sun
+      const pulse = 54 + Math.sin(time * 2.2) * 5;
+      ctx.fillStyle = '#fff1b8';
+      ctx.beginPath();
+      ctx.arc(w / 2, 132, pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Horizon scanlines
+      ctx.strokeStyle = 'rgba(18, 8, 41, 0.72)';
+      ctx.lineWidth = 4;
+      for (let y = 148; y < h; y += 14) {
+        const off = (time * 18) % 14;
+        ctx.beginPath();
+        ctx.moveTo(0, y + off);
+        ctx.lineTo(w, y + off);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#090b18';
+      ctx.font = '900 48px "Helvetica Neue", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DELUXO  GT', w / 2, 66);
+    }
+
+    // Subtle CRT scanline sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
+
+    tex.needsUpdate = true;
+  }
+
+  draw(0);
+  return { texture: tex, draw };
+}
+
+// 8. Rooftop helipad texture
+export function createHelipadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#1b1f29';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.strokeStyle = '#ffb838';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(128, 128, 96, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#24e6ff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f4f6fa';
+  ctx.font = '900 116px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('H', 128, 134);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
