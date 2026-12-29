@@ -181,16 +181,53 @@ body.wasted #canvas-wrap canvas {
   color: var(--muted);
 }
 
-#cam-badge {
-  font-size: 10px;
+#badges-row {
+  display: flex;
+  gap: 5px;
+}
+
+.mini-badge {
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: var(--muted);
   background: var(--glass);
   border: 1px solid var(--border);
-  padding: 3px 9px;
-  border-radius: 6px;
+  padding: 3px 7px;
+  border-radius: 5px;
   backdrop-filter: blur(8px);
+}
+
+/* Floating Event Toast */
+#event-toast {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  pointer-events: none;
+}
+
+#event-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#event-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.24em;
+  color: #24e6ff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9), 0 0 18px rgba(36, 230, 255, 0.5);
+}
+
+#event-value {
+  font-size: 26px;
+  font-weight: 900;
+  color: #82e894;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.95);
 }
 
 /* Bottom Left: GTA V Rectangular Radar + Health/Armor underneath */

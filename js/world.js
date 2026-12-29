@@ -7,22 +7,22 @@ import {
   createHelipadTexture,
   createHighwaySignTexture,
   createSkyscraperTextures,
+  createVerticalBannerTexture,
   createWetAsphaltTextures,
 } from './textures.js';
 
 export const colliders = []; // { minX, maxX, minZ, maxZ, height }
 export const buildingMeshes = [];
 export const roadLanes = [];
-export const sidewalkPaths = [];
+export const helipads = []; // { x, y, z, w, d }
 
-export const WORLD_HALF_X = 220;
+export const WORLD_HALF_X = 225;
 export const WORLD_HALF_Z = 225;
 
 export const HIGHWAY_X = 0;
 export const HIGHWAY_HALF = 12;
 export const CROSS_ZS = [-120, -40, 40, 120];
 
-// Analytical ground terrain height (flat downtown, sloped west hills, east coastline)
 export function getTerrainHeight(x, z) {
   let h = 0;
   if (x < -118) {
@@ -40,8 +40,8 @@ export function getTerrainHeight(x, z) {
   return h;
 }
 
-// Returns the highest walkable/landable surface at (x, z) that is at or below currentY + stepAllowance.
-// Enables cars AND the player to land, drive, and walk on EVERY skyscraper roof!
+// Returns the highest solid surface at (x, z) that is at or below currentY + stepAllowance.
+// Enables cars AND the player to land, drive, and walk on EVERY skyscraper roof, skybridge, & pier!
 export function getSurfaceHeight(x, z, currentY = 0, stepAllowance = 2.8) {
   let h = getTerrainHeight(x, z);
   for (let i = 0; i < colliders.length; i++) {
@@ -56,7 +56,7 @@ export function getSurfaceHeight(x, z, currentY = 0, stepAllowance = 2.8) {
 }
 
 function buildSkyDome() {
-  const geo = new THREE.SphereGeometry(580, 32, 20);
+  const geo = new THREE.SphereGeometry(620, 32, 20);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -88,20 +88,78 @@ function buildSkyDome() {
       }
     `,
   });
-  return new THREE.Mesh(geo, mat);
+  return { mesh: new THREE.Mesh(geo, mat), mat };
 }
 
-// Procedural neon city reflection environment map (makes wet asphalt, glass towers & clearcoat cars shine!)
+function buildStarfield() {
+  const count = 900;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.44;
+    const r = 480 + Math.random() * 70;
+    positions[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+    positions[i * 3 + 1] = Math.cos(phi) * r + 40;
+    positions[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xeaf4ff, size: 1.6, transparent: true, opacity: 0.78, fog: false });
+  return new THREE.Points(geo, mat);
+}
+
+function buildRainSystem(scene) {
+  const count = 650;
+  const pos = new Float32Array(count * 6);
+  const meta = new Float32Array(count * 4); // ox, y, oz, speed
+  for (let i = 0; i < count; i++) {
+    meta[i * 4] = (Math.random() - 0.5) * 110;
+    meta[i * 4 + 1] = Math.random() * 65;
+    meta[i * 4 + 2] = (Math.random() - 0.5) * 110;
+    meta[i * 4 + 3] = 52 + Math.random() * 24;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.LineBasicMaterial({ color: 0x8cc8ff, transparent: true, opacity: 0.24 });
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.frustumCulled = false;
+  scene.add(lines);
+
+  return {
+    lines,
+    enabled: true,
+    update(dt, center) {
+      lines.visible = this.enabled;
+      if (!this.enabled) return;
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < count; i++) {
+        meta[i * 4 + 1] -= meta[i * 4 + 3] * dt;
+        if (meta[i * 4 + 1] < -12) meta[i * 4 + 1] += 76;
+        const x = center.x + meta[i * 4];
+        const y = center.y + meta[i * 4 + 1];
+        const z = center.z + meta[i * 4 + 2];
+        const idx = i * 6;
+        arr[idx] = x;
+        arr[idx + 1] = y;
+        arr[idx + 2] = z;
+        arr[idx + 3] = x;
+        arr[idx + 4] = y - 2.4;
+        arr[idx + 5] = z;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
 function createCityEnvironment(renderer) {
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x16122c);
-
   const panels = [
-    { pos: [0, 30, -40], size: [60, 14, 1], color: 0xff9448 },
-    { pos: [40, 18, 0], size: [1, 22, 60], color: 0x24e6ff },
-    { pos: [-40, 22, 0], size: [1, 22, 60], color: 0xff2ea6 },
-    { pos: [0, 48, 0], size: [80, 1, 80], color: 0x5c3aa8 },
-    { pos: [0, -10, 0], size: [80, 1, 80], color: 0x1a1e2c },
+    { pos: [0, 30, -40], size: [64, 14, 1], color: 0xff9448 },
+    { pos: [40, 18, 0], size: [1, 24, 64], color: 0x24e6ff },
+    { pos: [-40, 22, 0], size: [1, 24, 64], color: 0xff2ea6 },
+    { pos: [0, 48, 0], size: [88, 1, 88], color: 0x5c3aa8 },
+    { pos: [0, -10, 0], size: [88, 1, 88], color: 0x161b28 },
   ];
   for (const p of panels) {
     const m = new THREE.Mesh(
@@ -111,7 +169,6 @@ function createCityEnvironment(renderer) {
     m.position.set(p.pos[0], p.pos[1], p.pos[2]);
     envScene.add(m);
   }
-
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
@@ -121,7 +178,6 @@ function createCityEnvironment(renderer) {
 function createPineTree(x, z, scale = 1) {
   const g = new THREE.Group();
   g.position.set(x, getTerrainHeight(x, z), z);
-
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28 * scale, 0.42 * scale, 3.2 * scale, 6),
     new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 })
@@ -151,7 +207,6 @@ function createHighwayGantry(zPos, topText, subText) {
   for (const sx of [-13.6, 13.6]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 10.6, 8), steelMat);
     post.position.set(sx, 5.3, 0);
-    post.castShadow = true;
     g.add(post);
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(28.2, 0.55, 0.55), steelMat);
@@ -163,8 +218,8 @@ function createHighwayGantry(zPos, topText, subText) {
     map: signTex,
     emissive: 0x206644,
     emissiveMap: signTex,
-    emissiveIntensity: 0.65,
-    roughness: 0.45,
+    emissiveIntensity: 0.72,
+    roughness: 0.42,
   });
   const board = new THREE.Mesh(new THREE.BoxGeometry(14.5, 4.2, 0.45), signMat);
   board.position.set(0, 10.6, 0.35);
@@ -177,11 +232,9 @@ function createHillsideSign(scene) {
   const letters = ['S', 'C', 'H', 'E', 'N', 'G', 'H', 'E', 'N'];
   const startZ = -58;
   const xPos = -152;
-
   for (let i = 0; i < letters.length; i++) {
     const lz = startZ + i * 13.5;
     const ly = getTerrainHeight(xPos, lz) + 6.5;
-
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 160;
@@ -191,7 +244,6 @@ function createHillsideSign(scene) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(letters[i], 64, 84);
-
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const panel = new THREE.Mesh(
@@ -208,26 +260,25 @@ export function buildWorld(scene, renderer = null) {
   colliders.length = 0;
   buildingMeshes.length = 0;
   roadLanes.length = 0;
-  sidewalkPaths.length = 0;
+  helipads.length = 0;
 
-  if (renderer) {
-    scene.environment = createCityEnvironment(renderer);
-  }
+  if (renderer) scene.environment = createCityEnvironment(renderer);
 
   scene.background = new THREE.Color(0x16122c);
-  scene.fog = new THREE.FogExp2(0x19142c, 0.0028);
+  scene.fog = new THREE.FogExp2(0x19142c, 0.0026);
   const sky = buildSkyDome();
-  scene.add(sky);
+  scene.add(sky.mesh);
 
-  // Glowing moon (bloom)
+  const stars = buildStarfield();
+  scene.add(stars);
+
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(15, 24, 16),
+    new THREE.SphereGeometry(16, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0xffeacc, fog: false })
   );
   moon.position.set(-280, 175, -240);
   scene.add(moon);
 
-  // Twilight lighting
   const hemi = new THREE.HemisphereLight(0x9a82d8, 0x20182b, 0.85);
   scene.add(hemi);
 
@@ -237,7 +288,7 @@ export function buildWorld(scene, renderer = null) {
   dirLight.shadow.mapSize.width = 2048;
   dirLight.shadow.mapSize.height = 2048;
   dirLight.shadow.camera.near = 20;
-  dirLight.shadow.camera.far = 450;
+  dirLight.shadow.camera.far = 460;
   const s = 165;
   dirLight.shadow.camera.left = -s;
   dirLight.shadow.camera.right = s;
@@ -246,36 +297,33 @@ export function buildWorld(scene, renderer = null) {
   dirLight.shadow.bias = -0.0005;
   scene.add(dirLight);
 
-  // Terrain mesh
-  const grassTex = createGrassTexture();
-  const terrainGeo = new THREE.PlaneGeometry(480, 500, 72, 72);
+  // Terrain
+  const terrainGeo = new THREE.PlaneGeometry(490, 510, 72, 72);
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
-    const vx = posAttr.getX(i);
-    const vz = posAttr.getZ(i);
-    posAttr.setY(i, getTerrainHeight(vx, vz) - 0.08);
+    posAttr.setY(i, getTerrainHeight(posAttr.getX(i), posAttr.getZ(i)) - 0.08);
   }
   terrainGeo.computeVertexNormals();
   const terrain = new THREE.Mesh(
     terrainGeo,
-    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0.0 })
+    new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.94 })
   );
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // Wet mirror-like dark asphalt main highway
+  // Wet mirror-like asphalt highway
   const hwTex = createWetAsphaltTextures(4);
   hwTex.map.repeat.set(1, 14);
   hwTex.roughnessMap.repeat.set(1, 14);
   const hwMat = new THREE.MeshStandardMaterial({
     map: hwTex.map,
     roughnessMap: hwTex.roughnessMap,
-    roughness: 0.24,
-    metalness: 0.58,
-    envMapIntensity: 1.45,
+    roughness: 0.2,
+    metalness: 0.65,
+    envMapIntensity: 1.65,
   });
-  const highway = new THREE.Mesh(new THREE.BoxGeometry(HIGHWAY_HALF * 2, 0.14, 350), hwMat);
+  const highway = new THREE.Mesh(new THREE.BoxGeometry(HIGHWAY_HALF * 2, 0.14, 360), hwMat);
   highway.position.set(HIGHWAY_X, 0.02, 0);
   highway.receiveShadow = true;
   scene.add(highway);
@@ -285,38 +333,45 @@ export function buildWorld(scene, renderer = null) {
   }
 
   scene.add(createHighwayGantry(-75, 'SCHENGHEN  ↑', 'DOWNTOWN CORE  •  SKYWAY'));
-  scene.add(createHighwayGantry(75, 'COASTLINE  →', 'EXIT 4  EUROPA PLAZA'));
+  scene.add(createHighwayGantry(75, 'COASTLINE  →', 'EXIT 4  EUROPA PIER'));
 
-  // Cross streets (reflective wet asphalt)
+  // Cross streets
   const csTex = createWetAsphaltTextures(2);
   csTex.map.repeat.set(1, 8);
   csTex.roughnessMap.repeat.set(1, 8);
   const csMat = new THREE.MeshStandardMaterial({
     map: csTex.map,
     roughnessMap: csTex.roughnessMap,
-    roughness: 0.28,
-    metalness: 0.52,
-    envMapIntensity: 1.35,
+    roughness: 0.24,
+    metalness: 0.58,
+    envMapIntensity: 1.45,
   });
-
-  const swMat = new THREE.MeshStandardMaterial({ color: 0x4b505f, roughness: 0.65, metalness: 0.25 });
+  const swMat = new THREE.MeshStandardMaterial({ color: 0x4b505f, roughness: 0.6, metalness: 0.28 });
   for (const rz of CROSS_ZS) {
-    const street = new THREE.Mesh(new THREE.BoxGeometry(198, 0.12, 14), csMat);
+    const street = new THREE.Mesh(new THREE.BoxGeometry(204, 0.12, 14), csMat);
     street.position.set(0, 0.015, rz);
     street.receiveShadow = true;
     scene.add(street);
 
     for (const sz of [rz - 9.2, rz + 9.2]) {
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(196, 0.26, 4.4), swMat);
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(202, 0.26, 4.4), swMat);
       sw.position.set(0, 0.12, sz);
       sw.receiveShadow = true;
       scene.add(sw);
-      sidewalkPaths.push({ x1: -88, z1: sz, x2: -17, z2: sz });
-      sidewalkPaths.push({ x1: 17, z1: sz, x2: 88, z2: sz });
     }
   }
 
-  // Warm Streetlights along highway
+  // Glowing highway guard-edge LED strips
+  for (const side of [-1, 1]) {
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.18, 352),
+      new THREE.MeshBasicMaterial({ color: side < 0 ? 0xff2ea6 : 0x24e6ff })
+    );
+    strip.position.set(side * 12.15, 0.15, 0);
+    scene.add(strip);
+  }
+
+  // Warm Streetlights
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3240, metalness: 0.72, roughness: 0.35 });
   for (let z = -132; z <= 132; z += 44) {
     for (const side of [-1, 1]) {
@@ -333,7 +388,7 @@ export function buildWorld(scene, renderer = null) {
       );
       bulb.position.set(px - side * 2.2, 8.45, z);
       scene.add(bulb);
-      if (Math.abs(z) <= 88 && (Math.abs(z) % 88 === 0 || z === -44 || z === 44)) {
+      if (Math.abs(z) <= 88 && (Math.abs(z) % 88 === 0 || Math.abs(z) === 44)) {
         const pool = new THREE.PointLight(0xffb85c, 24, 38, 1.7);
         pool.position.set(px - side * 2.2, 7.6, z);
         scene.add(pool);
@@ -341,20 +396,27 @@ export function buildWorld(scene, renderer = null) {
     }
   }
 
-  // === SCHENGHEN CITY DENSE SKYLINE (20+ glass towers + landable rooftop helipads + skybridge!) ===
-  const helipadTex = createHelipadTexture();
-  const helipadMat = new THREE.MeshStandardMaterial({ map: helipadTex, roughness: 0.5, metalness: 0.25 });
+  // === SCHENGHEN CITY DENSE SKYLINE (20+ glass towers, TVs, banners, helipad beacons, dual skybridges) ===
+  const helipadMat = new THREE.MeshStandardMaterial({ map: createHelipadTexture(), roughness: 0.45, metalness: 0.3 });
   const brickMat = new THREE.MeshStandardMaterial({ map: createBrickTexture(), roughness: 0.88 });
-  const roofBaseMat = new THREE.MeshStandardMaterial({ color: 0x1b202e, roughness: 0.55, metalness: 0.4 });
+  const roofBaseMat = new THREE.MeshStandardMaterial({ color: 0x181d2a, roughness: 0.5, metalness: 0.45 });
   const neonColors = [0x24e6ff, 0xff2ea6, 0xffae34, 0x7effa6];
 
-  const tvs = [];
-  const tvMain = createAnimatedTV('schenghen');
-  const tvAd = createAnimatedTV('deluxo');
-  tvs.push(tvMain, tvAd);
+  const tvs = [
+    createAnimatedTV('schenghen'),
+    createAnimatedTV('deluxo'),
+    createAnimatedTV('radar'),
+    createAnimatedTV('club'),
+  ];
+
+  const banners = [
+    createVerticalBannerTexture('EUROPA', '#24e6ff', '#ff2ea6'),
+    createVerticalBannerTexture('SKYWAY', '#ffae34', '#ff2ea6'),
+    createVerticalBannerTexture('NEON', '#7effa6', '#24e6ff'),
+  ];
 
   let seed = 1;
-  function addSkyscraper(x1, x2, z1, z2, h, hasHelipad = false, tvTex = null, isBrick = false) {
+  function addSkyscraper(x1, x2, z1, z2, h, hasHelipad = false, tvTex = null, isBrick = false, bannerIdx = -1) {
     const w = x2 - x1;
     const dLen = z2 - z1;
     const cx = (x1 + x2) * 0.5;
@@ -369,10 +431,10 @@ export function buildWorld(scene, renderer = null) {
         map: tex.map,
         emissive: 0xffffff,
         emissiveMap: tex.emissiveMap,
-        emissiveIntensity: 1.25,
-        roughness: 0.16,
-        metalness: 0.72,
-        envMapIntensity: 1.5,
+        emissiveIntensity: 1.32,
+        roughness: 0.14,
+        metalness: 0.78,
+        envMapIntensity: 1.65,
       });
     }
 
@@ -387,45 +449,65 @@ export function buildWorld(scene, renderer = null) {
     scene.add(mesh);
     buildingMeshes.push(mesh);
 
-    // Solid AABB collider with exact rooftop height for landing cars & walking!
     colliders.push({ minX: x1, maxX: x2, minZ: z1, maxZ: z2, height: h });
 
-    // Glowing neon rooftop perimeter trim
     const neonCol = neonColors[seed % neonColors.length];
     const trim = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.5, 0.5, dLen + 0.5),
+      new THREE.BoxGeometry(w + 0.5, 0.55, dLen + 0.5),
       new THREE.MeshBasicMaterial({ color: neonCol })
     );
-    trim.position.set(cx, h + 0.15, cz);
+    trim.position.set(cx, h + 0.18, cz);
     scene.add(trim);
 
-    // Optional giant animated TV billboard mounted on highway-facing facade
+    // Helipad landing corner beacon lights (easy to spot from the sky!)
+    if (hasHelipad) {
+      helipads.push({ x: cx, y: h, z: cz, w, d: dLen });
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0x7effa6 });
+      for (const bx of [x1 + 1.2, x2 - 1.2]) {
+        for (const bz of [z1 + 1.2, z2 - 1.2]) {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), beaconMat);
+          b.position.set(bx, h + 0.65, bz);
+          scene.add(b);
+        }
+      }
+    }
+
     if (tvTex) {
-      const tvW = Math.min(26, w * 0.86);
+      const tvW = Math.min(26, w * 0.88);
       const tvH = tvW * 0.5;
       const tvMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(tvW, tvH),
         new THREE.MeshBasicMaterial({ map: tvTex.texture })
       );
       const faceSide = cx < 0 ? 1 : -1;
-      tvMesh.position.set(cx + faceSide * (w * 0.5 + 0.35), Math.min(h - 10, 30), cz);
+      tvMesh.position.set(cx + faceSide * (w * 0.5 + 0.38), Math.min(h - 10, 30), cz);
       tvMesh.rotation.y = faceSide > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       scene.add(tvMesh);
     }
 
-    // Tall illuminated spire on supertalls
-    if (h >= 72) {
-      const spire = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.65, 16, 6),
-        new THREE.MeshStandardMaterial({ color: 0x2f3646, metalness: 0.8, roughness: 0.25 })
+    if (bannerIdx >= 0) {
+      const bMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.2, 16.5),
+        new THREE.MeshBasicMaterial({ map: banners[bannerIdx % banners.length], side: THREE.DoubleSide })
       );
-      spire.position.set(cx, h + 8, cz);
+      const faceSide = cx < 0 ? 1 : -1;
+      bMesh.position.set(cx + faceSide * (w * 0.5 + 0.6), Math.min(h - 12, 22), cz + dLen * 0.38);
+      bMesh.rotation.y = faceSide > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      scene.add(bMesh);
+    }
+
+    if (h >= 70) {
+      const spire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.65, 18, 6),
+        new THREE.MeshStandardMaterial({ color: 0x2f3646, metalness: 0.85, roughness: 0.2 })
+      );
+      spire.position.set(cx, h + 9, cz);
       scene.add(spire);
       const tip = new THREE.Mesh(
-        new THREE.SphereGeometry(0.6, 8, 8),
+        new THREE.SphereGeometry(0.65, 8, 8),
         new THREE.MeshBasicMaterial({ color: 0xff2c55 })
       );
-      tip.position.set(cx, h + 16.2, cz);
+      tip.position.set(cx, h + 18.2, cz);
       scene.add(tip);
     }
   }
@@ -437,47 +519,67 @@ export function buildWorld(scene, renderer = null) {
       const zMid = (zMin + zMax) * 0.5;
       const hSpan = (zMax - zMin) * 0.42;
 
-      // Inner Ring: Soaring glass supertalls right beside the wet highway
       const ix1 = side < 0 ? -48 : 20;
       const ix2 = side < 0 ? -20 : 48;
-      const h1 = 48 + ((seed * 19) % 48); // 48..95 units tall
-      const putTV = bz === 1 ? tvMain : bz === 0 && side === 1 ? tvAd : null;
-      addSkyscraper(ix1, ix2, zMid - hSpan, zMid + hSpan, h1, true, putTV, false);
+      const h1 = 48 + ((seed * 19) % 48);
+      const tvIdx = bz === 1 && side === -1 ? 0 : bz === 0 && side === 1 ? 1 : bz === 1 && side === 1 ? 2 : bz === 2 && side === -1 ? 3 : -1;
+      addSkyscraper(ix1, ix2, zMid - hSpan, zMid + hSpan, h1, true, tvIdx >= 0 ? tvs[tvIdx] : null, false, bz + (side > 0 ? 1 : 0));
 
-      // Middle Ring: Varied modern high-rises
       const mx1 = side < 0 ? -82 : 54;
       const mx2 = side < 0 ? -54 : 82;
       const h2 = 34 + ((seed * 23) % 46);
-      addSkyscraper(mx1, mx2, zMid - hSpan * 0.85, zMid + hSpan * 0.85, h2, bz === 1, null, false);
+      addSkyscraper(mx1, mx2, zMid - hSpan * 0.85, zMid + hSpan * 0.85, h2, bz === 1, null, false, -1);
 
-      // Outer Ring: Mid-rise brick/cyber warehouses flanking hills & coastline
       const ox1 = side < 0 ? -108 : 88;
       const ox2 = side < 0 ? -88 : 108;
       const h3 = 20 + ((seed * 13) % 24);
-      addSkyscraper(ox1, ox2, zMid - hSpan * 0.72, zMid + hSpan * 0.72, h3, false, null, true);
+      addSkyscraper(ox1, ox2, zMid - hSpan * 0.72, zMid + hSpan * 0.72, h3, bz === 0, null, true, -1);
     }
   }
 
-  // Iconic Neon Skybridge arching over the main wet highway at z = 0!
-  const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(40, 2.2, 7.5),
-    new THREE.MeshStandardMaterial({ color: 0x1e2536, metalness: 0.78, roughness: 0.25 })
-  );
-  bridge.position.set(0, 32, 0);
-  scene.add(bridge);
-  colliders.push({ minX: -20, maxX: 20, minZ: -3.75, maxZ: 3.75, height: 33.1 });
-
-  // Glowing side TV strips on the skybridge
-  for (const sz of [-3.9, 3.9]) {
-    const tvStrip = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 1.5),
-      new THREE.MeshBasicMaterial({ map: tvMain.texture, side: THREE.DoubleSide })
+  // Dual Neon Skybridges across the main wet highway (landable!)
+  for (const [bz, by, tv] of [[0, 32, tvs[0]], [-80, 44, tvs[3]]]) {
+    const bridge = new THREE.Mesh(
+      new THREE.BoxGeometry(40, 2.2, 7.6),
+      new THREE.MeshStandardMaterial({ color: 0x1e2536, metalness: 0.78, roughness: 0.25 })
     );
-    tvStrip.position.set(0, 32, sz);
-    scene.add(tvStrip);
+    bridge.position.set(0, by, bz);
+    scene.add(bridge);
+    colliders.push({ minX: -20, maxX: 20, minZ: bz - 3.8, maxZ: bz + 3.8, height: by + 1.1 });
+
+    for (const sz of [bz - 3.9, bz + 3.9]) {
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 1.55),
+        new THREE.MeshBasicMaterial({ map: tv.texture, side: THREE.DoubleSide })
+      );
+      strip.position.set(0, by, sz);
+      scene.add(strip);
+    }
   }
 
-  // Winding dirt mountain trail across the western hills
+  // Coastal Pier & Glowing Lighthouse Landmark (East shoreline)
+  const pier = new THREE.Mesh(
+    new THREE.BoxGeometry(52, 1.4, 11),
+    new THREE.MeshStandardMaterial({ color: 0x4d433b, roughness: 0.88 })
+  );
+  pier.position.set(148, 0.2, 0);
+  scene.add(pier);
+  colliders.push({ minX: 122, maxX: 174, minZ: -5.5, maxZ: 5.5, height: 0.9 });
+
+  const lhTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.4, 2.4, 22, 10),
+    new THREE.MeshStandardMaterial({ color: 0xeaf0f6, roughness: 0.5 })
+  );
+  lhTower.position.set(170, 11.5, 0);
+  scene.add(lhTower);
+  const lhBeacon = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe699 })
+  );
+  lhBeacon.position.set(170, 23.5, 0);
+  scene.add(lhBeacon);
+
+  // Winding dirt mountain trail + SCHENGHEN hillside sign
   const dirtMat = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.96 });
   for (let z = -125; z <= 125; z += 14) {
     const tx = -128 - Math.sin(z * 0.032) * 14;
@@ -486,10 +588,9 @@ export function buildWorld(scene, renderer = null) {
     seg.receiveShadow = true;
     scene.add(seg);
   }
-
   createHillsideSign(scene);
 
-  // Pine trees & boulders on the hills
+  // Pine trees & boulders
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x45434c, roughness: 0.95 });
   for (let i = 0; i < 65; i++) {
     const tx = -205 + Math.random() * 82;
@@ -503,7 +604,7 @@ export function buildWorld(scene, renderer = null) {
     }
   }
 
-  // Reflective ocean along east coastline
+  // Reflective ocean
   const oceanGeo = new THREE.PlaneGeometry(340, 560, 24, 32);
   oceanGeo.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(
@@ -512,9 +613,9 @@ export function buildWorld(scene, renderer = null) {
       color: 0x0b425c,
       emissive: 0x062436,
       emissiveIntensity: 0.45,
-      roughness: 0.08,
-      metalness: 0.86,
-      envMapIntensity: 1.7,
+      roughness: 0.07,
+      metalness: 0.88,
+      envMapIntensity: 1.85,
       transparent: true,
       opacity: 0.94,
     })
@@ -526,9 +627,46 @@ export function buildWorld(scene, renderer = null) {
   const oBaseY = new Float32Array(oPos.count);
   for (let i = 0; i < oPos.count; i++) oBaseY[i] = oPos.getY(i);
 
+  // Rotating Holographic Landmark Ring floating over downtown plaza
+  const holoRing = new THREE.Mesh(
+    new THREE.TorusGeometry(14, 0.45, 10, 48),
+    new THREE.MeshBasicMaterial({ color: 0x24e6ff, transparent: true, opacity: 0.72 })
+  );
+  holoRing.position.set(0, 74, -40);
+  scene.add(holoRing);
+
+  const rain = buildRainSystem(scene);
+
+  // Time-of-day presets (toggle with T)
+  const presets = [
+    { name: 'DUSK', top: 0x070a1c, mid: 0x3a1c5c, hor: 0xe66a4e, fog: 0x19142c, sun: 0xffa46b, sunI: 1.5, hemiI: 0.85, starO: 0.78 },
+    { name: 'MIDNIGHT', top: 0x03050f, mid: 0x111530, hor: 0x262a52, fog: 0x0b0e1c, sun: 0x7ba4ff, sunI: 0.75, hemiI: 0.45, starO: 1.0 },
+    { name: 'SUNSET', top: 0x1d1240, mid: 0xc23e74, hor: 0xff9b48, fog: 0x4f2b42, sun: 0xffb86b, sunI: 2.1, hemiI: 1.05, starO: 0.25 },
+  ];
+  let presetIdx = 0;
+
+  function cycleTimeOfDay() {
+    presetIdx = (presetIdx + 1) % presets.length;
+    const p = presets[presetIdx];
+    sky.mat.uniforms.topColor.value.setHex(p.top);
+    sky.mat.uniforms.midColor.value.setHex(p.mid);
+    sky.mat.uniforms.horizonColor.value.setHex(p.hor);
+    scene.background.setHex(p.fog);
+    scene.fog.color.setHex(p.fog);
+    dirLight.color.setHex(p.sun);
+    dirLight.intensity = p.sunI;
+    hemi.intensity = p.hemiI;
+    stars.material.opacity = p.starO;
+    return p.name;
+  }
+
   let tvAccum = 0;
-  function updateWorld(time, targetPos) {
-    sky.position.copy(targetPos);
+  function updateWorld(time, dt, targetPos) {
+    sky.mesh.position.copy(targetPos);
+    stars.position.copy(targetPos);
+    holoRing.rotation.y += dt * 0.45;
+    holoRing.rotation.x = Math.sin(time * 0.5) * 0.25;
+
     for (let i = 0; i < oPos.count; i++) {
       oPos.setY(
         i,
@@ -537,25 +675,33 @@ export function buildWorld(scene, renderer = null) {
     }
     oPos.needsUpdate = true;
 
-    // Update animated TV billboards at ~15 FPS (silky & zero GPU overhead!)
+    rain.update(dt, targetPos);
+
     if (time - tvAccum > 0.066) {
       tvAccum = time;
       for (const tv of tvs) tv.draw(time);
     }
   }
 
-  return { updateWorld };
+  return {
+    updateWorld,
+    cycleTimeOfDay,
+    toggleRain: () => {
+      rain.enabled = !rain.enabled;
+      return rain.enabled;
+    },
+    getTimeName: () => presets[presetIdx].name,
+  };
 }
 
-// Solid horizontal AABB collision that respects building height so you can fly OVER and LAND ON every roof!
 export function resolveCircleAABB(pos, radius, entityY = null) {
   const yCheck = entityY !== null ? entityY : pos.y;
   let hit = false;
   if (pos.x < -WORLD_HALF_X + radius) {
     pos.x = -WORLD_HALF_X + radius;
     hit = true;
-  } else if (pos.x > 136 - radius) {
-    pos.x = 136 - radius;
+  } else if (pos.x > 176 - radius) {
+    pos.x = 176 - radius;
     hit = true;
   }
   if (pos.z < -WORLD_HALF_Z + radius) {
@@ -568,9 +714,7 @@ export function resolveCircleAABB(pos, radius, entityY = null) {
 
   for (let i = 0; i < colliders.length; i++) {
     const b = colliders[i];
-    // Skip horizontal wall collision when clearly above the roof!
     if (yCheck >= b.height - 1.35) continue;
-
     const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
     const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
     const dx = pos.x - cx;

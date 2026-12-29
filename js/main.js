@@ -7,16 +7,18 @@ import { PlayerController } from './player.js';
 import { VehicleManager } from './vehicles.js';
 import { NPCManager } from './npcs.js';
 
-// Web Audio API procedural sound engine
+// Upgraded Web Audio API procedural sound engine
 class AudioEngine {
   constructor() {
     this.ctx = null;
+    this.muted = false;
     this.engOsc = null;
     this.engGain = null;
     this.sirenOsc = null;
     this.sirenGain = null;
     this.chopperOsc = null;
     this.chopperGain = null;
+    this.rainGain = null;
   }
 
   unlock() {
@@ -28,14 +30,14 @@ class AudioEngine {
     if (!AC) return;
     this.ctx = new AC();
 
-    // Car engine hum
+    // Car turbine/engine hum
     this.engOsc = this.ctx.createOscillator();
     this.engOsc.type = 'sawtooth';
     this.engGain = this.ctx.createGain();
     this.engGain.gain.value = 0;
     const f = this.ctx.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.value = 200;
+    f.frequency.value = 210;
     this.engOsc.connect(f);
     f.connect(this.engGain);
     this.engGain.connect(this.ctx.destination);
@@ -63,34 +65,94 @@ class AudioEngine {
     cf.connect(this.chopperGain);
     this.chopperGain.connect(this.ctx.destination);
     this.chopperOsc.start();
+
+    // Ambient soft rain noise bed
+    const len = this.ctx.sampleRate * 2;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const rainSrc = this.ctx.createBufferSource();
+    rainSrc.buffer = buf;
+    rainSrc.loop = true;
+    const rf = this.ctx.createBiquadFilter();
+    rf.type = 'bandpass';
+    rf.frequency.value = 1100;
+    rf.Q.value = 0.7;
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0;
+    rainSrc.connect(rf);
+    rf.connect(this.rainGain);
+    this.rainGain.connect(this.ctx.destination);
+    rainSrc.start();
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
   }
 
   playShot(kind) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
     const dur = kind === 'shotgun' ? 0.28 : kind === 'rifle' ? 0.11 : 0.15;
     const len = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const filt = this.ctx.createBiquadFilter();
     filt.type = 'lowpass';
     filt.frequency.value = kind === 'shotgun' ? 920 : kind === 'rifle' ? 1900 : 1500;
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(kind === 'shotgun' ? 0.24 : 0.14, now);
+    gain.gain.setValueAtTime(kind === 'shotgun' ? 0.22 : 0.13, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
     src.connect(filt);
     filt.connect(gain);
     gain.connect(this.ctx.destination);
     src.start(now);
   }
 
+  playPlasma() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.14);
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playExplosion() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const dur = 0.55;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 340;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(now);
+  }
+
   playReload() {
-    if (!this.ctx) return;
+    if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -105,40 +167,43 @@ class AudioEngine {
     osc.stop(now + 0.16);
   }
 
-  playRing() {
-    if (!this.ctx) return;
+  playRing(combo = 1) {
+    if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
+    const root = 523.25 * Math.pow(1.06, Math.min(8, combo - 1));
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(587.33, now);
-    osc.frequency.setValueAtTime(880, now + 0.07);
+    osc.frequency.setValueAtTime(root, now);
+    osc.frequency.setValueAtTime(root * 1.5, now + 0.07);
     g.gain.setValueAtTime(0.11, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
     osc.connect(g);
     g.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.34);
+    osc.stop(now + 0.36);
   }
 
-  updateLoops(speed, driving, flying, boosting, wanted, heliActive, time) {
+  updateLoops(speed, driving, flying, boosting, wanted, heliActive, raining, time) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const baseFreq = flying ? 86 + speed * 3.8 + (boosting ? 55 : 0) : 52 + speed * 2.9;
+    const m = this.muted ? 0 : 1;
+    const baseFreq = flying ? 88 + speed * 3.8 + (boosting ? 58 : 0) : 52 + speed * 2.9;
     this.engOsc.frequency.setTargetAtTime(baseFreq, now, 0.08);
-    this.engGain.gain.setTargetAtTime(driving ? (boosting ? 0.055 : 0.036) : 0, now, 0.12);
+    this.engGain.gain.setTargetAtTime(m * (driving ? (boosting ? 0.052 : 0.034) : 0), now, 0.12);
 
     this.sirenOsc.frequency.setTargetAtTime(660 + Math.sin(time * 5.4) * 220, now, 0.05);
-    this.sirenGain.gain.setTargetAtTime(wanted > 0 ? 0.015 : 0, now, 0.2);
+    this.sirenGain.gain.setTargetAtTime(m * (wanted > 0 ? 0.015 : 0), now, 0.2);
 
-    this.chopperGain.gain.setTargetAtTime(heliActive ? 0.04 : 0, now, 0.25);
+    this.chopperGain.gain.setTargetAtTime(m * (heliActive ? 0.036 : 0), now, 0.25);
+    this.rainGain.gain.setTargetAtTime(m * (raining ? 0.022 : 0), now, 0.3);
   }
 }
 
 // Renderer + EffectComposer with UnrealBloomPass
 const container = document.getElementById('canvas-wrap');
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 720);
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 760);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -146,16 +211,16 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.14;
 container.appendChild(renderer.domElement);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.55, // strength
-  0.42, // radius
-  0.72  // threshold
+  0.58, // strength
+  0.44, // radius
+  0.70  // threshold
 );
 composer.addPass(bloomPass);
 
@@ -171,6 +236,9 @@ const wastedOverlay = document.getElementById('wasted-overlay');
 const hudEl = document.getElementById('hud');
 const crosshairEl = document.getElementById('crosshair');
 const damageVigEl = document.getElementById('damage-vignette');
+const eventToastEl = document.getElementById('event-toast');
+const eventTitleEl = document.getElementById('event-title');
+const eventValueEl = document.getElementById('event-value');
 const playBtn = document.getElementById('play-btn');
 const respawnBtn = document.getElementById('respawn-btn');
 const cashEl = document.getElementById('cash-display');
@@ -179,6 +247,9 @@ const weaponAmmoEl = document.getElementById('weapon-ammo');
 const healthFillEl = document.getElementById('health-fill');
 const armorFillEl = document.getElementById('armor-fill');
 const camModeTextEl = document.getElementById('cam-mode-text');
+const timeModeTextEl = document.getElementById('time-mode-text');
+const rainModeTextEl = document.getElementById('rain-mode-text');
+const muteModeTextEl = document.getElementById('mute-mode-text');
 const wantedWrapEl = document.getElementById('wanted-stars');
 const wantedStars = Array.from(wantedWrapEl.querySelectorAll('.star'));
 const vehHudEl = document.getElementById('vehicle-hud');
@@ -186,6 +257,7 @@ const vehModeEl = document.getElementById('veh-mode');
 const vehNameEl = document.getElementById('veh-name');
 const speedNumEl = document.getElementById('speed-num');
 const altNumEl = document.getElementById('alt-num');
+const waveNumEl = document.getElementById('wave-num');
 const ringNumEl = document.getElementById('ring-num');
 const boostFillEl = document.getElementById('boost-fill');
 const actionPromptEl = document.getElementById('action-prompt');
@@ -197,8 +269,17 @@ let started = false;
 let mouseDown = false;
 let ads = false;
 let pointerLocked = false;
+let rainOn = true;
 let damageTimer = 0;
+let toastTimer = 0;
 const keys = new Set();
+
+function showEvent(title, value) {
+  eventTitleEl.textContent = title;
+  eventValueEl.textContent = value;
+  eventToastEl.classList.add('show');
+  toastTimer = 2.0;
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -248,6 +329,17 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit3') player.switchWeapon(2);
   if (e.code === 'KeyR' && !e.repeat) player.startReload();
   if (e.code === 'KeyV' && !e.repeat) player.toggleCameraMode();
+  if (e.code === 'KeyT' && !e.repeat) {
+    timeModeTextEl.textContent = world.cycleTimeOfDay();
+  }
+  if (e.code === 'KeyN' && !e.repeat) {
+    rainOn = world.toggleRain();
+    rainModeTextEl.textContent = rainOn ? 'RAIN' : 'DRY';
+  }
+  if (e.code === 'KeyM' && !e.repeat) {
+    const muted = audio.toggleMute();
+    muteModeTextEl.textContent = muted ? 'MUTE' : 'SFX';
+  }
   if (e.code === 'KeyG' && !e.repeat && player.vehicle) {
     player.vehicle.flying = !player.vehicle.flying;
   }
@@ -256,7 +348,11 @@ window.addEventListener('keydown', (e) => {
     if (player.vehicle) {
       const car = player.vehicle;
       player.vehicle = null;
-      player.mesh.position.set(car.group.position.x + Math.cos(car.yaw) * 2.8, car.group.position.y + 0.15, car.group.position.z - Math.sin(car.yaw) * 2.8);
+      player.mesh.position.set(
+        car.group.position.x + Math.cos(car.yaw) * 2.8,
+        car.group.position.y + 0.15,
+        car.group.position.z - Math.sin(car.yaw) * 2.8
+      );
       player.mesh.visible = true;
     } else {
       const near = vehicles.findNearest(player.pos, 6.5);
@@ -278,6 +374,7 @@ playBtn.addEventListener('click', () => {
   startOverlay.classList.add('hidden');
   hudEl.classList.remove('hidden');
   renderer.domElement.requestPointerLock();
+  showEvent('SCHENGHEN CITY', 'G TO FLY • SHIFT BOOST');
 });
 
 respawnBtn.addEventListener('click', () => {
@@ -290,14 +387,14 @@ respawnBtn.addEventListener('click', () => {
   renderer.domElement.requestPointerLock();
 });
 
-function updateHUD() {
+function updateHUD(dt) {
   cashEl.textContent = `$${player.cash.toLocaleString()}`;
   const w = player.currentWeapon;
   weaponNameEl.textContent = player.reloadTimer > 0 ? 'RELOADING...' : w.name;
   weaponAmmoEl.innerHTML = `${player.mag[player.weaponIdx]} <span>/ ${player.reserve[player.weaponIdx]}</span>`;
   healthFillEl.style.width = `${player.health}%`;
   armorFillEl.style.width = `${player.armor}%`;
-  camModeTextEl.textContent = player.firstPerson ? '1ST PERSON' : '3RD PERSON';
+  camModeTextEl.textContent = player.firstPerson ? '1ST' : '3RD';
 
   wantedStars.forEach((s, i) => s.classList.toggle('active', i < npcs.wanted));
   wantedWrapEl.classList.toggle('evading', npcs.wanted > 0 && !npcs.inSight);
@@ -305,6 +402,11 @@ function updateHUD() {
   crosshairEl.classList.toggle('hidden', !started || Boolean(player.vehicle) || player.dead);
   crosshairEl.classList.toggle('ads', ads);
   crosshairEl.classList.toggle('kick', player.recoilKick > 0.014);
+
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) eventToastEl.classList.remove('show');
+  }
 
   if (player.vehicle) {
     const pv = player.vehicle;
@@ -314,6 +416,7 @@ function updateHUD() {
     vehNameEl.textContent = pv.name;
     speedNumEl.textContent = Math.round(pv.speed * 2.5);
     altNumEl.textContent = Math.max(0, Math.round(pv.group.position.y * 3.28));
+    waveNumEl.textContent = npcs.wave;
     ringNumEl.textContent = `${npcs.ringsCollected}/${npcs.rings.length}`;
     boostFillEl.style.width = `${pv.boost.toFixed(0)}%`;
     actionPromptEl.classList.add('hidden');
@@ -330,17 +433,19 @@ function drawMinimap() {
   const h = miniCanvas.height;
   const cx = w * 0.5;
   const cy = h * 0.5;
-  const s = 0.85;
+  const s = 0.8;
   const px = player.pos.x;
   const pz = player.pos.z;
 
   mctx.fillStyle = '#121824';
   mctx.fillRect(0, 0, w, h);
 
-  // Coastline ocean east
+  // Coastline ocean & pier
   const coastX = cx + (132 - px) * s;
   mctx.fillStyle = '#0f364d';
   mctx.fillRect(coastX, 0, w, h);
+  mctx.fillStyle = '#5c4e44';
+  mctx.fillRect(cx + (122 - px) * s, cy + (-5.5 - pz) * s, 52 * s, 11 * s);
 
   // Highway & cross streets
   mctx.fillStyle = '#3c4252';
@@ -349,7 +454,16 @@ function drawMinimap() {
     mctx.fillRect(0, cy + (rz - 7 - pz) * s, w, 14 * s);
   }
 
-  // Sky Rings on radar
+  // Rooftop repair crates (green squares)
+  mctx.fillStyle = '#38ff8c';
+  for (const rp of npcs.repairs) {
+    if (rp.cooldown > 0) continue;
+    const rx = cx + (rp.mesh.position.x - px) * s;
+    const rz = cy + (rp.mesh.position.z - pz) * s;
+    mctx.fillRect(rx - 2, rz - 2, 4, 4);
+  }
+
+  // Sky Rings
   for (const r of npcs.rings) {
     if (r.collected) continue;
     const rx = cx + (r.x - px) * s;
@@ -362,16 +476,24 @@ function drawMinimap() {
   }
 
   const flash = Math.sin(performance.now() * 0.015) > 0;
-  // Vehicles (ground + sky traffic + police)
+  // Vehicles
   for (const v of vehicles.vehicles) {
     if (v === player.vehicle) continue;
     const vx = cx + (v.group.position.x - px) * s;
     const vz = cy + (v.group.position.z - pz) * s;
     mctx.fillStyle = v.isPolice && v.isChasing ? (flash ? '#ff3355' : '#2f9dff') : v.flying ? 'rgba(36,230,255,0.65)' : 'rgba(255,255,255,0.45)';
-    mctx.fillRect(vx - 2.5, vz - 2.5, 5, 5);
+    mctx.fillRect(vx - 2.3, vz - 2.3, 4.6, 4.6);
   }
 
-  // Helicopter icon (rotating cross)
+  // Aerial Drones
+  for (const d of npcs.drones) {
+    mctx.fillStyle = flash ? '#ff2ea6' : '#ffb838';
+    mctx.beginPath();
+    mctx.arc(cx + (d.group.position.x - px) * s, cy + (d.group.position.z - pz) * s, 2.8, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  // Helicopter icon
   if (npcs.heli.active) {
     const hx = cx + (npcs.heli.group.position.x - px) * s;
     const hz = cy + (npcs.heli.group.position.z - pz) * s;
@@ -408,10 +530,10 @@ function animate(now) {
   requestAnimationFrame(animate);
   const rawDt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
   lastTime = now;
-  const dt = player.dead ? rawDt * 0.25 : rawDt; // Slow-mo on WASTED
+  const dt = player.dead ? rawDt * 0.25 : rawDt;
   const elapsed = now * 0.001;
 
-  world.updateWorld(elapsed, player.pos);
+  world.updateWorld(elapsed, dt, player.pos);
 
   if (started) {
     const prevMag = player.mag[player.weaponIdx];
@@ -425,12 +547,10 @@ function animate(now) {
       npcs.heli,
       (dmg) => npcs.damageHeli(dmg)
     );
-    if (player.mag[player.weaponIdx] < prevMag) {
-      npcs.addWanted(0.5);
-    }
+    if (player.mag[player.weaponIdx] < prevMag) npcs.addWanted(0.5);
 
     vehicles.ensurePoliceCars(npcs.wanted, player.pos);
-    vehicles.update(dt, keys, player, camera);
+    vehicles.update(dt, keys, player, camera, mouseDown, audio, npcs, showEvent);
 
     npcs.update(
       dt,
@@ -445,7 +565,8 @@ function animate(now) {
           wastedOverlay.classList.remove('hidden');
         }
       },
-      () => audio.playRing()
+      (combo) => audio.playRing(combo),
+      showEvent
     );
 
     audio.updateLoops(
@@ -455,6 +576,7 @@ function animate(now) {
       Boolean(player.vehicle && player.vehicle.boosting),
       npcs.wanted,
       npcs.heli.active,
+      rainOn,
       elapsed
     );
 
@@ -465,14 +587,14 @@ function animate(now) {
       damageVigEl.style.opacity = '0';
     }
 
-    updateHUD();
+    updateHUD(rawDt);
     drawMinimap();
   } else {
-    // Cinematic skyline/highway establishing shot before PLAY
-    camera.position.set(28 + Math.sin(elapsed * 0.16) * 20, 22, 68 + Math.cos(elapsed * 0.12) * 26);
-    camera.lookAt(-28, 12, -20);
+    // Cinematic skyline/bridge establishing orbit before PLAY
+    camera.position.set(28 + Math.sin(elapsed * 0.16) * 24, 34, 72 + Math.cos(elapsed * 0.12) * 32);
+    camera.lookAt(-20, 18, -28);
     vehicles.update(dt, new Set(), player, camera);
-    npcs.update(dt, player, () => {});
+    npcs.update(dt, player, () => {}, () => {}, null);
   }
 
   composer.render();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LEONIDA — Cinematic 3D Open World</title>
+  <title>SCHENGHEN CITY — 3D Flying-Car Open World</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -20,7 +20,13 @@
   <div id="crosshair" class="hidden"><span></span></div>
 
   <div id="hud" class="hidden">
-    <!-- Top Right: Wanted, Cash, Weapon, Camera Mode -->
+    <!-- Top Center Event Toast -->
+    <div id="event-toast">
+      <div id="event-title">SKY RING CLEARED</div>
+      <div id="event-value">+$500</div>
+    </div>
+
+    <!-- Top Right: Wanted, Cash, Weapon, Camera, Time & Audio -->
     <div id="hud-top-right">
       <div id="wanted-stars" aria-label="Wanted level">
         <span class="star">★</span>
@@ -34,10 +40,15 @@
         <div id="weapon-name">CARBINE RIFLE</div>
         <div id="weapon-ammo">30 <span>/ 150</span></div>
       </div>
-      <div id="cam-badge"><kbd>V</kbd> <span id="cam-mode-text">3RD PERSON</span></div>
+      <div id="badges-row">
+        <div class="mini-badge"><kbd>V</kbd> <span id="cam-mode-text">3RD</span></div>
+        <div class="mini-badge"><kbd>T</kbd> <span id="time-mode-text">DUSK</span></div>
+        <div class="mini-badge"><kbd>N</kbd> <span id="rain-mode-text">RAIN</span></div>
+        <div class="mini-badge"><kbd>M</kbd> <span id="mute-mode-text">SFX</span></div>
+      </div>
     </div>
 
-    <!-- Bottom Left: GTA V Rectangular Radar + Health & Armor underneath -->
+    <!-- Bottom Left: GTA V Rectangular Radar + Health & Armor -->
     <div id="hud-bottom-left">
       <div id="radar-box">
         <canvas id="minimapCanvas" width="228" height="148"></canvas>
@@ -48,22 +59,23 @@
       </div>
       <div id="mini-hint">
         <span><kbd>WASD</kbd> Drive/Fly</span>
-        <span><kbd>SPACE</kbd> Ascend</span>
-        <span><kbd>C</kbd> Descend</span>
+        <span><kbd>SPACE</kbd> Up</span>
+        <span><kbd>C</kbd> Down</span>
         <span><kbd>SHIFT</kbd> Boost</span>
+        <span><kbd>LMB</kbd> Fire</span>
         <span><kbd>G</kbd> Hover</span>
         <span><kbd>F/E</kbd> Car</span>
       </div>
     </div>
 
-    <!-- Bottom Right: Vehicle Speedometer + Altitude & Boost -->
+    <!-- Bottom Right: Vehicle Speedometer + Altitude, Wave & Boost -->
     <div id="vehicle-hud" class="hidden">
       <div id="veh-top-row">
         <span id="veh-mode">DRIVE</span>
         <span id="veh-name">DELUXO GT</span>
       </div>
       <div id="veh-speed"><span id="speed-num">0</span> <small>MPH</small></div>
-      <div id="veh-alt">ALT <span id="alt-num">0</span> FT &bull; RINGS <span id="ring-num">0/12</span></div>
+      <div id="veh-alt">ALT <span id="alt-num">0</span> FT &bull; W<span id="wave-num">1</span> <span id="ring-num">0/12</span></div>
       <div id="boost-bar"><div id="boost-fill"></div></div>
     </div>
 
@@ -75,17 +87,18 @@
   <div id="start-overlay">
     <div class="start-scrim"></div>
     <div class="start-panel">
-      <div class="start-kicker">FLYING CARS &bull; OPEN WORLD &bull; BLOOM</div>
-      <h1 class="start-logo">LEONIDA</h1>
-      <p class="start-sub">Skyline &bull; Highway &bull; Hills &bull; Coastline</p>
+      <div class="start-kicker">OPEN WORLD &bull; FLYING CARS &bull; BLOOM</div>
+      <h1 class="start-logo">SCHENGHEN</h1>
+      <p class="start-sub">Skyscrapers &bull; Wet Highway &bull; Animated TVs &bull; Coastal Pier</p>
       <button id="play-btn" type="button">PLAY</button>
       <div class="start-keys">
         <span><kbd>WASD</kbd> Move / Fly</span>
         <span><kbd>SPACE / C</kbd> Ascend / Descend</span>
         <span><kbd>SHIFT</kbd> Afterburner Boost</span>
-        <span><kbd>G</kbd> Toggle Hover Mode</span>
-        <span><kbd>LMB</kbd> Fire</span>
-        <span><kbd>V</kbd> 1st / 3rd Person</span>
+        <span><kbd>G</kbd> Hover Mode</span>
+        <span><kbd>LMB</kbd> Fire / Plasma</span>
+        <span><kbd>T</kbd> Time</span>
+        <span><kbd>N</kbd> Rain</span>
         <span><kbd>F / E</kbd> Enter / Exit Car</span>
       </div>
     </div>
